@@ -54,8 +54,10 @@ function valueOf(option: string): number {
 
 /** The rules every question has to satisfy, whatever game it came from. */
 function check(q: any, where: string) {
-  assert.equal(typeof q.key, "string", where + ": key");
-  assert.ok(q.key.length > 0, where + ": empty key");
+  assert.equal(typeof q.expr, "string", where + ": key");
+  assert.ok(q.expr.length > 0, where + ": empty key");
+  assert.equal(typeof q.expr, "string", where + ": expr");
+  assert.ok(q.expr.length > 0, where + ": empty expr");
   assert.equal(typeof q.prompt, "string", where + ": prompt");
   assert.ok(q.prompt.length > 0, where + ": empty prompt");
   assert.ok(Array.isArray(q.options), where + ": options");
@@ -95,8 +97,8 @@ Deno.test("tablesFact: 200 facts, in-range answers, plausible decoys", () => {
     assert.ok(q.family && q.family.length === 4, "fact family should carry four facts");
 
     if (q.kind === "mult") {
-      const m = /^(\d+) × (\d+) = (\d+)$/.exec(q.key);
-      assert.ok(m, `bad mult key "${q.key}"`);
+      const m = /^(\d+) × (\d+) = (\d+)$/.exec(q.expr);
+      assert.ok(m, `bad mult key "${q.expr}"`);
       const [a, b, p] = [Number(m![1]), Number(m![2]), Number(m![3])];
       assert.ok(a >= 2 && a <= 12, "table out of 2-12: " + a);
       assert.ok(b >= 1 && b <= 12, "other factor out of 1-12: " + b);
@@ -113,12 +115,12 @@ Deno.test("tablesFact: 200 facts, in-range answers, plausible decoys", () => {
       });
     } else {
       // division: exact, and never by zero
-      const m = /^(\d+) ÷ (\d+) = (\d+)$/.exec(q.key);
-      assert.ok(m, `bad div key "${q.key}"`);
+      const m = /^(\d+) ÷ (\d+) = (\d+)$/.exec(q.expr);
+      assert.ok(m, `bad div key "${q.expr}"`);
       const [dividend, divisor, quotient] = [Number(m![1]), Number(m![2]), Number(m![3])];
-      assert.ok(divisor !== 0, "division by zero in " + q.key);
+      assert.ok(divisor !== 0, "division by zero in " + q.expr);
       assert.ok(divisor >= 2 && divisor <= 12, "divisor out of 2-12: " + divisor);
-      assert.equal(dividend % divisor, 0, `not exact: ${q.key}`);
+      assert.equal(dividend % divisor, 0, `not exact: ${q.expr}`);
       assert.equal(dividend / divisor, quotient, "key arithmetic");
       assert.equal(Number(q.answer), quotient, "answer should be the quotient");
       assert.ok(quotient >= 1 && quotient <= 12, "quotient out of 1-12: " + quotient);
@@ -135,8 +137,8 @@ Deno.test("tablesFact: a focused table only asks that table", () => {
   const rng = C.rngFrom("tables-focus");
   for (let i = 0; i < 60; i++) {
     const q = M.tablesFact(rng, 7);
-    const factors = q.key.match(/\d+/g)!.map(Number);
-    assert.ok(factors.includes(7), "7 should be a factor of " + q.key);
+    const factors = q.expr.match(/\d+/g)!.map(Number);
+    assert.ok(factors.includes(7), "7 should be a factor of " + q.expr);
   }
 });
 
@@ -202,7 +204,7 @@ Deno.test("fractionQuestion: 200 questions, four distinct values, right answer o
       assert.ok(q.visual && q.visual.shaded < q.visual.parts, "equivalence shows a proper fraction strip");
       const answer = q.answer.split("/").map(Number);
       // the key is "base = answer", and both sides are the same value
-      const [base, shown] = q.key.split(" = ");
+      const [base, shown] = q.expr.split(" = ");
       assert.equal(valueOf(base), valueOf(shown), "equivalent key arithmetic");
       assert.equal(shown, q.answer);
       assert.ok(answer[1] > answer[0], "a proper fraction");
@@ -211,8 +213,8 @@ Deno.test("fractionQuestion: 200 questions, four distinct values, right answer o
     if (
       q.kind === "toDecimal" || q.kind === "toPercent" || q.kind === "fromDecimal" || q.kind === "fromPercent"
     ) {
-      const m = /^(\d+\/\d+) = ([\d.]+) = ([\d.]+)%$/.exec(q.key);
-      assert.ok(m, `bad conversion key "${q.key}"`);
+      const m = /^(\d+\/\d+) = ([\d.]+) = ([\d.]+)%$/.exec(q.expr);
+      assert.ok(m, `bad conversion key "${q.expr}"`);
       assert.equal(valueOf(m![1]).toFixed(6), Number(m![2]).toFixed(6), "fraction and decimal must be equal");
       assert.equal(Number(m![2]) * 100, Number(m![3]), "decimal and percent must be equal");
       if (q.kind === "toDecimal") assert.equal(q.answer, m![2]);
@@ -242,8 +244,8 @@ Deno.test("moneyTimeQuestion: 200 questions across change, elapsed, clock and ti
         "change out of range: " + change,
       );
       assert.match(q.answer, /^\$\d+\.\d\d$/, "change should be money: " + q.answer);
-      assert.match(q.key, /^\$20 − \$\d+\.\d\d = \$\d+\.\d\d$/);
-      const [price, change2] = q.key.replace("$20 − ", "").split(" = ").map(valueOf);
+      assert.match(q.expr, /^\$20 − \$\d+\.\d\d = \$\d+\.\d\d$/);
+      const [price, change2] = q.expr.replace("$20 − ", "").split(" = ").map(valueOf);
       assert.equal(2000 - price, change2, "change arithmetic");
       assert.equal(change2, change);
       q.options.map(valueOf).forEach((c) =>
@@ -255,8 +257,8 @@ Deno.test("moneyTimeQuestion: 200 questions across change, elapsed, clock and ti
       const end = q.answerValue!;
       assert.ok(end >= 0 && end <= 1439);
       assert.equal(toMins(q.answer), end, "answer text should be the answer time");
-      const m = /^(.+ am|.+ pm) \+ (\d+) min = (.+ am|.+ pm)$/.exec(q.key);
-      assert.ok(m, `bad elapsed key "${q.key}"`);
+      const m = /^(.+ am|.+ pm) \+ (\d+) min = (.+ am|.+ pm)$/.exec(q.expr);
+      assert.ok(m, `bad elapsed key "${q.expr}"`);
       assert.equal(toMins(m![1]) + Number(m![2]), toMins(m![3]), "elapsed arithmetic");
       assert.equal(toMins(m![3]), end);
       assert.ok(Number(m![2]) >= 10 && Number(m![2]) <= 130, "duration out of range");
@@ -272,7 +274,7 @@ Deno.test("moneyTimeQuestion: 200 questions across change, elapsed, clock and ti
         assert.match(q.answer, /^\d{1,2}:\d\d (am|pm)$/);
         assert.equal(q.answer, M.clock12(mins));
       }
-      assert.match(q.key, /^\d{1,2}:\d\d (am|pm) = \d\d:\d\d$/);
+      assert.match(q.expr, /^\d{1,2}:\d\d (am|pm) = \d\d:\d\d$/);
       q.options.forEach((o: string) =>
         assert.ok(Number.isFinite(toMins(o)), "clock option should be a time: " + o)
       );
@@ -312,7 +314,7 @@ Deno.test("moneyTimeQuestion: 200 questions across change, elapsed, clock and ti
       } else {
         assert.ok(q.answerValue! >= 0 && q.answerValue! <= 1439);
         assert.equal(toMins(q.answer), q.answerValue!);
-        const [label, stop] = /^timetable: (Bus [A-D]) at (.+?) = /.exec(q.key)!.slice(1);
+        const [label, stop] = /^When does (Bus [A-D]) reach (.+)\?$/.exec(q.prompt)!.slice(1);
         const row = t!.rows.find((r: any) => r.label === label);
         assert.ok(row, "the key names a bus that is in the timetable");
         assert.equal(
@@ -344,8 +346,8 @@ Deno.test("wordProblem: 200 problems, answer in range, arithmetic in the key is 
     assert.ok(q.explain.length >= 2, "a worked explanation needs its two steps");
 
     if (q.kind === "groups") {
-      const m = /^(\d+) × (\d+) − (\d+)$/.exec(q.key);
-      assert.ok(m, `bad groups key "${q.key}"`);
+      const m = /^(\d+) × (\d+) − (\d+)$/.exec(q.expr);
+      assert.ok(m, `bad groups key "${q.expr}"`);
       const [groups, per, given] = [Number(m![1]), Number(m![2]), Number(m![3])];
       assert.equal(groups * per - given, answer, "multiply then subtract");
       assert.ok(given < groups * per, "you cannot give away more than you have");
@@ -353,8 +355,8 @@ Deno.test("wordProblem: 200 problems, answer in range, arithmetic in the key is 
     }
 
     if (q.kind === "money") {
-      const m = /^\$(\d+) − (\d+) × \$(\d+)$/.exec(q.key);
-      assert.ok(m, `bad money key "${q.key}"`);
+      const m = /^\$(\d+) − (\d+) × \$(\d+)$/.exec(q.expr);
+      assert.ok(m, `bad money key "${q.expr}"`);
       const [paid, count, each] = [Number(m![1]), Number(m![2]), Number(m![3])];
       assert.equal(paid - count * each, answer, "multiply then subtract (change)");
       assert.ok(paid > count * each, "the note must cover the tickets");
@@ -362,8 +364,8 @@ Deno.test("wordProblem: 200 problems, answer in range, arithmetic in the key is 
     }
 
     if (q.kind === "measure") {
-      const m = /^(\d+) ÷ (\d+) − (\d+) cm$/.exec(q.key);
-      assert.ok(m, `bad measure key "${q.key}"`);
+      const m = /^(\d+) ÷ (\d+) − (\d+) cm$/.exec(q.expr);
+      assert.ok(m, `bad measure key "${q.expr}"`);
       const [length, pieces, used] = [Number(m![1]), Number(m![2]), Number(m![3])];
       assert.equal(length % pieces, 0, "the ribbon must cut into equal whole centimetres");
       assert.equal(length / pieces - used, answer, "divide then subtract");
@@ -372,6 +374,82 @@ Deno.test("wordProblem: 200 problems, answer in range, arithmetic in the key is 
     }
   }
   Object.keys(kinds).forEach((k) => assert.ok(kinds[k] > 10, "kind " + k + " barely appeared: " + kinds[k]));
+});
+
+/* ---------------- progress keys must be repeatable ---------------- */
+// A progress key is the item a grown-up is told about, so a key that can never
+// come round again ("largest of 1/2, 1/3, 5/6, 7/8") would sit in the "not yet
+// secure" list forever after one miss. Drillable facts get a fact key; the
+// question kinds with an unbounded draw get a skill key, and every one of those
+// must recur inside 200 questions.
+
+Deno.test("money/time and word-problem keys are skill names that recur", () => {
+  const rng = C.rngFrom("keys");
+  const money = new Set<string>();
+  const word = new Set<string>();
+  for (let i = 0; i < 200; i++) {
+    const m = M.moneyTimeQuestion(rng);
+    const w = M.wordProblem(rng);
+    money.add(m.key);
+    word.add(w.key);
+    // a skill key names the skill and stays short; a key that grew with the
+    // draw would show up in the cardinality checks below
+    assert.ok(m.key.length <= 40, "money/time key too long to be a skill name: " + m.key);
+    assert.ok(w.key.length <= 40, "word-problem key too long to be a skill name: " + w.key);
+  }
+  assert.ok(
+    money.size <= 8,
+    "money/time should have a handful of skills, got " + money.size + ": " + [...money],
+  );
+  assert.equal(word.size, 3, "three word-problem templates: " + [...word]);
+  // and they all actually come round
+  assert.ok(money.size >= 5, "every money/time skill should appear in 200 questions: " + [...money]);
+});
+
+Deno.test("tables and fraction fact keys recur in a 200-question run", () => {
+  const rng = C.rngFrom("keys-facts");
+  const facts = new Set<string>();
+  const fr = new Set<string>();
+  for (let i = 0; i < 200; i++) {
+    facts.add(M.tablesFact(rng).key);
+    fr.add(M.fractionQuestion(rng).key);
+  }
+  // 144 facts exist, so 200 draws must repeat plenty of them
+  assert.ok(facts.size >= 40 && facts.size <= 200, "table facts drawn: " + facts.size);
+  assert.ok(fr.size >= 10 && fr.size <= 120, "fraction facts drawn: " + fr.size);
+});
+
+/* ---------------- the 12 <-> 24-hour rule, hour by hour ---------------- */
+
+Deno.test("clockRule is true and complete at every hour, including noon and midnight", () => {
+  const FALSE_MATHS = /(\d+) ([+−]) (\d+) = (\d+)/g;
+  for (let h = 0; h < 24; h++) {
+    [true, false].forEach((to24) => {
+      const rule = M.clockRule(h, to24) as string;
+      assert.ok(rule.length > 10, "hour " + h + ": rule too short");
+      // every equation it states must be arithmetically right
+      let m;
+      FALSE_MATHS.lastIndex = 0;
+      while ((m = FALSE_MATHS.exec(rule))) {
+        const lhs = Number(m![1]) + (m![2] === "+" ? 1 : -1) * Number(m![3]);
+        assert.equal(lhs, Number(m![4]), "false arithmetic in the rule for hour " + h + ": " + rule);
+      }
+      if (to24) {
+        if (h === 0) assert.match(rule, /Midnight/);
+        else if (h === 12) assert.match(rule, /Noon/);
+        else if (h < 12) assert.match(rule, /stays the same/);
+        else assert.ok(rule.includes("= " + h), "hour " + h + ": rule should name " + h + ": " + rule);
+      } else {
+        if (h === 0) assert.match(rule, /12 am/);
+        else if (h === 12) assert.match(rule, /12 pm/);
+        else if (h < 12) assert.match(rule, /am/);
+        else {assert.ok(
+            rule.includes("= " + (h - 12)),
+            "hour " + h + ": rule should name " + (h - 12) + ": " + rule,
+          );}
+      }
+    });
+  }
 });
 
 /* ---------------- purity + determinism ---------------- */

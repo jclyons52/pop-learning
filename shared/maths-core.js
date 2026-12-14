@@ -25,6 +25,8 @@
   @typedef {{ seen:number, right:number }} ItemStat
   @typedef {Object} Question
   @property {string} key      stable per-item id recorded through Pop.progress
+  @property {string} expr     the statement the answer satisfies ("7 × 8 = 56");
+                              the unit tests prove the arithmetic on this
   @property {string} kind     generator variant, e.g. "mult"
   @property {string} prompt   what the card asks
   @property {string[]} options the choices, answer included exactly once
@@ -136,6 +138,28 @@
     return h12 + ":" + pad2(m % 60) + " " + (h < 12 ? "am" : "pm");
   }
 
+  /**
+   * The rule for one 12 <-> 24-hour conversion, as a sentence that stays TRUE at
+   * noon and midnight. Those two hours are why this is a function rather than an
+   * inline `h - 12`: 12 pm is hour 12 on both clock faces, and 12 am is hour 00,
+   * so "add 12" and "take 12 away" are both wrong at the boundary.
+   * @param {number} hour24 0-23 @param {boolean} to24 true = 12-hour -> 24-hour
+   * @returns {string}
+   */
+  function clockRule(hour24, to24) {
+    var h = ((Math.round(hour24) % 24) + 24) % 24;
+    if (to24) {
+      if (h === 0) return "Midnight reads 12 am on a 12-hour clock, and 00 on a 24-hour clock.";
+      if (h === 12) return "Noon is the same hour on both: 12 pm is 12, never 24.";
+      if (h < 12) return "Before noon the hour stays the same.";
+      return "After noon, add 12 to the hour: 12 + " + (h - 12) + " = " + h + ".";
+    }
+    if (h === 0) return "After midnight the 12-hour clock reads 12 am.";
+    if (h === 12) return "Noon is the same hour on both: 12 is 12 pm.";
+    if (h < 12) return "Before noon the hour stays the same, and it is am.";
+    return "Take 12 away from the hour: " + h + " − 12 = " + (h - 12) + ", and it is pm.";
+  }
+
   /** @param {Frac} f @returns {number} */
   function fracValue(f) {
     return f.n / f.d;
@@ -237,6 +261,7 @@
       });
       return {
         key: table + " × " + other + " = " + product,
+        expr: table + " × " + other + " = " + product,
         kind: "mult",
         prompt: table + " × " + other + " = ?",
         options: optionSet(rng, String(product), multCands.map(String)),
@@ -256,6 +281,7 @@
     });
     return {
       key: product + " ÷ " + table + " = " + other,
+      expr: product + " ÷ " + table + " = " + other,
       kind: "div",
       prompt: product + " ÷ " + table + " = ?",
       options: optionSet(rng, String(other), divCands.map(String)),
@@ -332,6 +358,7 @@
       });
       return {
         key: fracText({ n: en, d: ed }) + " = " + fracText(right),
+        expr: fracText({ n: en, d: ed }) + " = " + fracText(right),
         kind: "equivalent",
         prompt: "Which fraction is the same as " + fracText({ n: en, d: ed }) + "?",
         options: fracOptions(rng, right, ecands),
@@ -373,7 +400,8 @@
       var order = shuffled(rng, [0, 1, 2, 3]);
       var top = frs[biggest], runnerUp = frs[second];
       return {
-        key: "largest of " + frs.map(fracText).sort().join(", ") + " = " + fracText(top),
+        key: "compare: largest of four fractions",
+        expr: "largest of " + frs.map(fracText).sort().join(", ") + " = " + fracText(top),
         kind: "compare",
         prompt: "Which fraction is the largest?",
         options: order.map(function (idx) {
@@ -407,6 +435,7 @@
       });
       return {
         key: fracText({ n: a1, d: ad }) + " + " + fracText({ n: a2, d: ad }) + " = " + fracText(sum),
+        expr: fracText({ n: a1, d: ad }) + " + " + fracText({ n: a2, d: ad }) + " = " + fracText(sum),
         kind: "add",
         prompt: fracText({ n: a1, d: ad }) + " + " + fracText({ n: a2, d: ad }) + " = ?",
         options: fracOptions(rng, sum, acands),
@@ -434,6 +463,7 @@
       });
       return {
         key: fracText(frac) + " = " + c.dec + " = " + c.pct,
+        expr: fracText(frac) + " = " + c.dec + " = " + c.pct,
         kind: wantDec ? "toDecimal" : "toPercent",
         prompt: wantDec
           ? "Which decimal is the same as " + fracText(frac) + "?"
@@ -450,6 +480,7 @@
     var given = dir === "fromDecimal" ? c.dec : c.pct;
     return {
       key: fracText(frac) + " = " + c.dec + " = " + c.pct,
+      expr: fracText(frac) + " = " + c.dec + " = " + c.pct,
       kind: dir,
       prompt: "Which fraction is the same as " + given + "?",
       options: optionSet(
@@ -495,7 +526,8 @@
         return v >= 5 && v <= 1995;
       });
       return {
-        key: "$20 − " + money(price) + " = " + money(change),
+        key: "change from $20",
+        expr: "$20 − " + money(price) + " = " + money(change),
         kind: "change",
         prompt: "You pay for something that costs " + money(price) + " with a $20 note. How much change?",
         options: optionSet(rng, money(change), cents.map(money)),
@@ -520,7 +552,8 @@
         })
         .map(clock12);
       return {
-        key: clock12(start) + " + " + dur + " min = " + clock12(end),
+        key: "elapsed time",
+        expr: clock12(start) + " + " + dur + " min = " + clock12(end),
         kind: "elapsed",
         prompt: "Something starts at " + clock12(start) + " and takes " + dur +
           " minutes. What time does it finish?",
@@ -543,7 +576,8 @@
       var clockCands = around.map(to24 ? clock24 : clock12);
       var hour24 = Math.floor(mins / 60);
       return {
-        key: clock12(mins) + " = " + clock24(mins),
+        key: to24 ? "12-hour to 24-hour clock" : "24-hour to 12-hour clock",
+        expr: clock12(mins) + " = " + clock24(mins),
         kind: "clock",
         prompt: to24
           ? "Which is " + clock12(mins) + " on a 24-hour clock?"
@@ -553,16 +587,7 @@
         answerValue: mins,
         min: RANGES.clock[0],
         max: RANGES.clock[1],
-        explain: to24
-          ? [
-            hour24 < 12 ? "Morning: the hour stays the same." : "After noon, add 12 to the hour: 12 + " +
-              (hour24 - 12) + " = " + hour24 + ".",
-            clock12(mins) + " = " + clock24(mins) + ".",
-          ]
-          : [
-            hour24 < 12 ? "Before noon, so it is " + clock12(mins) + "." : "Take 12 away from the hour.",
-            clock24(mins) + " = " + clock12(mins) + ".",
-          ],
+        explain: [clockRule(hour24, to24), clock12(mins) + " = " + clock24(mins) + "."],
       };
     }
 
@@ -596,7 +621,8 @@
     if (variant === "earliest") {
       // starts are ascending, so the first row always reaches every stop first
       return {
-        key: "timetable: first bus at " + stops[2] + " (" + rows[0].times[2] + ")",
+        key: "timetable: first bus to arrive",
+        expr: "first bus at " + stops[2] + " = " + rows[0].times[2],
         kind: "timetable",
         prompt: "Which bus reaches " + stops[2] + " first?",
         options: shuffled(rng, labels.slice()),
@@ -616,7 +642,8 @@
       var at = first + starts[pick] + stopOffsets[stopIdx];
       var whenCands2 = [at + 5, at - 5, at + 10, at - 10, at + 15, at - 15].map(clock12);
       return {
-        key: "timetable: " + labels[pick] + " at " + stops[stopIdx] + " = " + clock12(at),
+        key: "timetable: read a bus time",
+        expr: labels[pick] + " at " + stops[stopIdx] + " = " + clock12(at),
         kind: "timetable",
         prompt: "When does " + labels[pick] + " reach " + stops[stopIdx] + "?",
         options: optionSet(rng, clock12(at), whenCands2),
@@ -632,7 +659,8 @@
       };
     }
     return {
-      key: "timetable: " + stops[0] + " to " + stops[2] + " = " + (gap1 + gap2) + " min",
+      key: "timetable: trip time",
+      expr: stops[0] + " to " + stops[2] + " = " + (gap1 + gap2) + " min",
       kind: "timetable",
       prompt: "How long does a bus take from " + stops[0] + " to " + stops[2] + "?",
       options: optionSet(rng, gap1 + gap2 + " min", tripCands),
@@ -677,7 +705,8 @@
           return v + " " + unit;
         });
       return {
-        key: groups + " × " + per + " − " + given,
+        key: "word problem: groups",
+        expr: groups + " × " + per + " − " + given,
         kind: "groups",
         prompt: name + " fills " + groups + " bags with " + per + " " + unit + " in each bag, then gives " +
           given + " " + unit + " away. How many " + unit + " are left?",
@@ -724,7 +753,8 @@
         })
         .map(money);
       return {
-        key: "$" + paid + " − " + count + " × $" + each,
+        key: "word problem: money",
+        expr: "$" + paid + " − " + count + " × $" + each,
         kind: "money",
         prompt: "Tickets cost $" + each + " each. " + name + " buys " + count + " tickets and pays with a $" +
           paid + " note. How much change?",
@@ -753,7 +783,8 @@
         return v + " cm";
       });
     return {
-      key: length + " ÷ " + pieces + " − " + used + " cm",
+      key: "word problem: measurement",
+      expr: length + " ÷ " + pieces + " − " + used + " cm",
       kind: "measure",
       prompt: "A ribbon is " + length + " cm long. " + name + " cuts it into " + pieces +
         " equal pieces, then uses " + used + " cm of one piece. How long is the rest of that piece?",
@@ -777,6 +808,7 @@
     money: money,
     clock12: clock12,
     clock24: clock24,
+    clockRule: clockRule,
     fracText: fracText,
     fracValue: fracValue,
     factFamily: factFamily,

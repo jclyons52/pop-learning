@@ -51,6 +51,18 @@ ads. Don't let new features compete with the actual reading.
 - **Skip Count** — count by 2s, 5s, 10s.
 - **Shape Pop** — recognise circle/square/triangle/rectangle/star/heart.
 
+**Numbers, Years 3–6** (studio look)
+
+- **Table Dash** — multiplication and division facts 2–12, a per-table mastery strip, a
+  one-table focus and a 60-second sprint with a personal best. A miss shows the fact family
+  (3 × 4 = 4 × 3 = 12 ÷ 4 = 12 ÷ 3).
+- **Fraction Pop** — equivalent fractions, which is the largest, same-denominator addition,
+  and fraction ⇄ decimal ⇄ percent, all with a strip model.
+- **Money & Time** — change from $20, elapsed time, 12 ⇄ 24-hour clocks, and reading a
+  four-bus timetable.
+- **Word Problems** — two-step problems (multiply then subtract, money, measurement) with
+  four options and each step of the working shown.
+
 **Across the whole suite**
 
 - **Daily Plan** — an adaptive ~10-minute daily session on the home screen

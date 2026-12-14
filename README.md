@@ -30,13 +30,16 @@ that has some, so nobody ever gets an empty plan. See `BANDS` in
 
 ## The games
 
-Around two dozen games, grouped by skill on the home screen:
+34 games, grouped by skill on the home screen:
 
 - **Letters & Sounds** — Alphabet Pop, Sound Match, First Sounds, Letter Trace
 - **Blending & Word Building** — Sound It Out, Word Families, Rhyme Time, Magic e, Spell It
 - **Phonics Patterns** — Digraphs, Blends, Vowel Teams
 - **Reading** — Sight Words, Sentence Pop, Story Pop, Speed Words, Phonics Check
-- **Numbers** — Counting Pop, Quick Count, Make Ten, Add & Take, Skip Count, Shape Pop
+- **Numbers** — Counting Pop, Quick Count, Make Ten, Add & Take, Skip Count, Shape Pop, and for
+  Years 3–6: Table Dash (times tables 2–12 + division, with a 60-second sprint), Fraction Pop
+  (equivalence, comparing, adding, fraction ⇄ decimal ⇄ percent), Money & Time (change from $20,
+  elapsed time, 12/24-hour, timetables) and Word Problems (two-step, with the working shown)
 
 They follow evidence-based **systematic synthetic phonics** ordering (phonemic
 awareness → letter-sounds → blending → patterns → connected text → fluency), with
