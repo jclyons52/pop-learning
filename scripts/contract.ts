@@ -139,25 +139,3 @@ export function contractErrors(tree: ContractTree): string[] {
   }
   return errors;
 }
-
-/** Where a gap keeps the plan working: the nearest band that has the track. */
-export function fallbackBand(tree: Pick<ContractTree, "bands" | "bandKeys">, band: string, track: string) {
-  const has = (k: string) => {
-    const b = tree.bands[k];
-    const stages = b ? ((b as unknown as Record<string, StageLike[]>)[track] || []) : [];
-    return stages.length > 0;
-  };
-  if (has(band)) return band;
-  const at = tree.bandKeys.indexOf(band);
-  let best: string | null = null;
-  let bestD = Infinity;
-  tree.bandKeys.forEach((k, i) => {
-    if (!has(k)) return;
-    const d = Math.abs(i - at);
-    if (d < bestD) {
-      bestD = d;
-      best = k;
-    }
-  });
-  return best;
-}

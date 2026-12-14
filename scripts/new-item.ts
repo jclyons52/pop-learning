@@ -25,7 +25,6 @@ import {
   BAND_KEYS,
   checkPacks,
   diskPackFiles,
-  LIMITS,
   loadPack,
   type Manifest,
   readManifest,
@@ -376,6 +375,9 @@ async function main() {
   const manifest = readManifest();
   const packPath = path.join(ROOT, rel);
   const packExists = fs.existsSync(packPath);
+  /** how many rows the item's key must hold after the write (a guard against
+      inserting into a pack whose layout the CLI did not understand) */
+  let expectRows = -1;
   const before = new Map<string, string>();
 
   const read = (p: string) => fs.existsSync(p) ? fs.readFileSync(p, "utf8") : "";
@@ -407,6 +409,7 @@ async function main() {
         throw new Error(`${rel} already has a passage with the slug "${slug}"`);
       }
       write(packPath, insertItem(read(packPath), resolved, item));
+      expectRows = rows.length + 1;
       if (wireManifest(manifest, band, area, rel, game)) {
         write(path.join(ROOT, MANIFEST), JSON.stringify(manifest, null, 2) + "\n");
       }
@@ -422,7 +425,19 @@ async function main() {
     // `deno task packs` formats data.js too, and fmt:check compares against it
     await fmt(touched.filter((f) => f.endsWith(".js") || f.endsWith(".json")));
 
-    // prove it, over the whole tree, before claiming success
+    // prove the item really landed, then prove it over the whole tree
+    if (packExists) {
+      const after = loadPack(rel);
+      const rows = Array.isArray((after.data as any)?.[resolved])
+        ? ((after.data as any)[resolved] as unknown[]).length
+        : -1;
+      if (rows !== expectRows) {
+        throw new Error(
+          `${rel} now holds ${rows} ${resolved} rows, expected ${expectRows} — the pack's layout is not ` +
+            `what this tool expects (add the item by hand)`,
+        );
+      }
+    }
     const packs = diskPackFiles().map(loadPack);
     const errors = checkPacks({
       manifest: readManifest(),
@@ -430,7 +445,6 @@ async function main() {
       games: C.GAMES,
       packs,
       shim: loadShim(),
-      limits: LIMITS,
     });
     if (errors.length) {
       throw new Error("the new item does not validate:\n  • " + errors.join("\n  • "));
