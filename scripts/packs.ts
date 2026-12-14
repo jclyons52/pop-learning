@@ -1,0 +1,662 @@
+// Content-pack tooling for Pop Learning. One source of truth per band/area:
+// content/<band>/<area>.js. This module:
+//   • regenerates the synchronous shim shared/data.js from the `found` packs
+//     (`deno task packs`), so the 27 existing games keep reading Pop.data;
+//   • validates the whole pack tree (scripts/validate.ts), and is pure enough
+//     for tests/packs.test.ts to run it over deliberately broken fixtures.
+import fs from "node:fs";
+import path from "node:path";
+import { ROOT } from "./lib.ts";
+
+/** Band order, easiest first — mirrors BAND_KEYS in shared/plan-core.js. */
+export const BAND_KEYS = ["pre", "found", "y12", "y34", "y56"];
+
+/** area -> the content keys a pack in that area may define. */
+export const AREA_KEYS: Record<string, string[]> = {
+  phonics: [
+    "letters",
+    "sounds",
+    "cvc",
+    "families",
+    "digraphs",
+    "blends",
+    "magicE",
+    "vowelTeams",
+    "phonicsCheck",
+  ],
+  reading: ["sightSets", "sentences", "stories"],
+  maths: ["numberWords", "countObjects", "shapes"],
+  words: ["animals", "colors", "firstWords"],
+};
+
+/** Size budgets (the brief): one pack stays small, the whole set stays cacheable. */
+export const LIMITS = { packBytes: 40 * 1024, totalBytes: 350 * 1024 };
+
+export const MANIFEST = "content/manifest.json";
+
+export type PackEntry = { file: string; games: string[] };
+export type BandEntry = { graphemes: string[]; sightWords: string[]; areas: Record<string, PackEntry> };
+export type Manifest = { version: number; bands: Record<string, BandEntry> };
+
+/** One loaded pack file, or the error that stopped it loading. */
+export type PackInput = {
+  rel: string;
+  bytes: number;
+  band: string;
+  area: string;
+  data: Record<string, unknown> | null;
+  error?: string;
+};
+
+export function readManifest(rel = MANIFEST): Manifest {
+  return JSON.parse(fs.readFileSync(path.join(ROOT, rel), "utf8"));
+}
+
+/** Pack files named by the manifest, in band then area order. */
+export function manifestFiles(manifest: Manifest): string[] {
+  const out: string[] = [];
+  for (const band of Object.keys(manifest.bands)) {
+    const areas = manifest.bands[band].areas || {};
+    for (const area of Object.keys(areas)) out.push(areas[area].file);
+  }
+  return out;
+}
+
+/** Execute a pack file in a sandbox and read back what it registered.
+    A pack is data only: it assigns one `band/area` key on PopContentPacks. */
+export function loadPack(rel: string): PackInput {
+  let bytes = 0;
+  try {
+    bytes = fs.statSync(path.join(ROOT, rel)).size;
+  } catch (_e) {
+    return { rel, bytes: 0, band: "", area: "", data: null, error: "file is missing" };
+  }
+  const src = fs.readFileSync(path.join(ROOT, rel), "utf8");
+  const win: any = {};
+  try {
+    new Function("window", src)(win);
+  } catch (e) {
+    return { rel, bytes, band: "", area: "", data: null, error: "does not parse: " + (e as Error).message };
+  }
+  const reg = win.PopContentPacks || {};
+  const keys = Object.keys(reg);
+  if (keys.length !== 1) {
+    return {
+      rel,
+      bytes,
+      band: "",
+      area: "",
+      data: null,
+      error: `should register exactly one PopContentPacks["band/area"], registered ${keys.length}`,
+    };
+  }
+  const [key] = keys;
+  const slash = key.indexOf("/");
+  return {
+    rel,
+    bytes,
+    band: slash < 0 ? "" : key.slice(0, slash),
+    area: slash < 0 ? "" : key.slice(slash + 1),
+    data: reg[key],
+  };
+}
+
+/* ---------------- decodability ---------------- */
+
+/** Spellings a reader can handle before they are formally taught: affixes you
+    strip and read the base of (ed, ing, ly, ness, ment…) and longer forms of a
+    pattern that IS taught (-ation/-ition once -tion is known — hence the base
+    named in the value). Without this list every suffixed word would need a
+    heart-word exemption. */
+export const TRANSPARENT: Record<string, string | null> = {
+  mb: null,
+  le: null,
+  ed: null,
+  ing: null,
+  ly: null,
+  es: null,
+  ies: null,
+  ment: null,
+  ness: null,
+  ful: null,
+  less: null,
+  able: null,
+  ible: null,
+  ous: null,
+  ious: null,
+  ive: null,
+  ity: null,
+  ance: null,
+  ence: null,
+  ant: null,
+  ent: null,
+  ial: null,
+  ian: null,
+  ist: null,
+  ism: null,
+  ise: null,
+  ation: "tion",
+  ition: "tion",
+  ce: null,
+  ci: null,
+  cy: null,
+  ge: null,
+  gi: null,
+  gy: null,
+};
+
+/** Can `word` be read with the graphemes taught by a band?
+    Segmentation runs longest-pattern-first over the WHOLE inventory (every band),
+    because that is the spelling a reader is looking at: "chair" is ch + air, so
+    it is a Year 1 word even though ch + a + i + r could be spelled out. A piece
+    that the band has not taught yet — and that isn't a transparent affix — makes
+    the word a stretch, which is what the graphemes list is supposed to catch.
+    @param word the text to check @param taught the band's graphemes
+    @param inventory every band's graphemes (superset of `taught`) */
+export function decodable(word: string, taught: string[], inventory: string[] = taught): boolean {
+  const w = word.toLowerCase().replace(/[^a-z]/g, "");
+  if (!w) return true;
+  const pats = [...new Set(inventory)].filter((g) => /^[a-z]+$/.test(g)).sort((a, b) => b.length - a.length);
+  const taughtSet = new Set(taught);
+  /** a piece is readable if it is taught, or a transparent affix of taught base */
+  const read = (piece: string): boolean => {
+    if (taughtSet.has(piece)) return true;
+    if (!Object.prototype.hasOwnProperty.call(TRANSPARENT, piece)) return false;
+    const base = TRANSPARENT[piece];
+    return base ? taughtSet.has(base) : true;
+  };
+  let i = 0;
+  while (i < w.length) {
+    let took = w[i];
+    for (const p of pats) {
+      if (w.startsWith(p, i)) {
+        took = p;
+        break;
+      }
+    }
+    if (!read(took)) return false;
+    i += took.length;
+  }
+  return true;
+}
+
+/** The words a pack's text is allowed to use, by key. Vocabulary lists (animals,
+    colours, first words) are pictures to name, not decodable text, so they are
+    not checked here. */
+function textOf(key: string, data: any): string[] {
+  const rows = data[key];
+  if (!Array.isArray(rows)) return [];
+  switch (key) {
+    case "cvc":
+    case "digraphs":
+    case "blends":
+    case "vowelTeams":
+      return rows.map((r) => String(r[1]));
+    case "families":
+      return rows.flatMap((f) => (f.words || []).map((w: unknown[]) => String(w[1])));
+    case "magicE":
+      return rows.flatMap((r) => [String(r[0]), String(r[1])]);
+    case "phonicsCheck":
+      return rows.map((w) => String(w.word));
+    case "sentences":
+      return rows.map(String);
+    case "stories":
+      return rows.flatMap((s) => (s.lines || []).map(String));
+    case "sightSets":
+      // the word itself is a heart word; its sentence is the text to check
+      return rows.flatMap((set) => set.map((p: unknown[]) => String(p[1])));
+    default:
+      return [];
+  }
+}
+
+/* ---------------- duplicate-id check ---------------- */
+
+/** A stable identity for every row, so a pack can't ship the same item twice.
+    Returns [] for keys whose rows have no natural id (they get none). */
+function idsOf(key: string, data: any): string[] {
+  const rows = data[key];
+  if (!Array.isArray(rows)) return [];
+  switch (key) {
+    case "letters":
+    case "cvc":
+    case "numberWords":
+    case "countObjects":
+    case "sentences":
+      return rows.map(String);
+    case "digraphs":
+    case "blends":
+    case "vowelTeams":
+    case "magicE":
+      return rows.map((r) => String(r[1]));
+    case "phonicsCheck":
+      return rows.map((w) => String(w.word));
+    case "families":
+      return rows.flatMap((f) => (f.words || []).map((w: unknown[]) => `${f.rime}/${w[1]}`));
+    case "sightSets":
+      return rows.flatMap((set) => set.map((p: unknown[]) => String(p[0])));
+    case "stories":
+      return rows.map((s) => String((s.lines || [])[0] || ""));
+    case "shapes":
+      return rows.map((s) => String(s.name));
+    case "animals":
+    case "colors":
+    case "firstWords":
+      return rows.map((r) => String(r[0]));
+    default:
+      return [];
+  }
+}
+
+/** Shape checks the games depend on. */
+function shapeErrors(key: string, data: any): string[] {
+  const out: string[] = [];
+  if (key === "sounds") {
+    const s = data.sounds;
+    if (!s || typeof s !== "object" || Array.isArray(s)) return ["sounds should be an object"];
+    "abcdefghijklmnopqrstuvwxyz".split("").forEach((c) => {
+      if (!s[c]) out.push(`sounds.${c} is missing a spoken sound`);
+    });
+    return out;
+  }
+  const rows = data[key];
+  if (!Array.isArray(rows)) return [`${key} should be an array`];
+  if (!rows.length) out.push(`${key} is empty`);
+  if (key === "letters") {
+    if (rows.length !== 26) out.push("letters should have 26 entries");
+    rows.forEach((r: any, i: number) => {
+      if (!/^[A-Z]$/.test(String(r[0]))) out.push(`letters[${i}] should start with one A-Z letter`);
+      if (!r[1] || !r[2]) out.push(`letters[${i}] needs a word and an emoji`);
+    });
+  }
+  if (key === "cvc") {
+    rows.forEach((r: any, i: number) => {
+      if (!/^[a-z]{3,5}$/.test(String(r[0]))) {
+        out.push(`cvc[${i}] "${r[0]}" should be 3-5 lowercase letters`);
+      }
+      if (!r[1]) out.push(`cvc[${i}] "${r[0]}" needs an emoji`);
+    });
+  }
+  if (key === "digraphs" || key === "blends") {
+    rows.forEach((r: any, i: number) => {
+      if (!/^[a-z]+$/.test(String(r[0]))) {
+        out.push(`${key}[${i}] pattern "${r[0]}" should be lowercase letters`);
+      }
+      if (!r[1] || !r[2]) out.push(`${key}[${i}] needs a word and an emoji`);
+      if (!r[3]) out.push(`${key}[${i}] "${r[0]}" needs a spoken sound`);
+    });
+  }
+  if (key === "vowelTeams") {
+    rows.forEach((r: any, i: number) => {
+      if (!/^[a-z]+$/.test(String(r[0]))) {
+        out.push(`vowelTeams[${i}] pattern "${r[0]}" should be lowercase letters`);
+      }
+      if (!r[1] || !r[2]) out.push(`vowelTeams[${i}] needs a word and an emoji`);
+    });
+  }
+  if (key === "magicE") {
+    rows.forEach((r: any, i: number) => {
+      if (String(r[1]) !== String(r[0]) + "e") out.push(`magicE[${i}] "${r[1]}" should be "${r[0]}" + e`);
+      if (!r[2]) out.push(`magicE[${i}] needs an emoji`);
+    });
+  }
+  if (key === "phonicsCheck") {
+    if (!rows.some((w: any) => w.real)) out.push("phonicsCheck needs at least one real word");
+    if (!rows.some((w: any) => !w.real)) out.push("phonicsCheck needs at least one made-up word");
+    rows.forEach((w: any, i: number) => {
+      if (!/^[a-z]+$/.test(String(w.word))) out.push(`phonicsCheck[${i}] "${w.word}" should be lowercase`);
+      if (typeof w.real !== "boolean") out.push(`phonicsCheck[${i}] needs a boolean "real"`);
+    });
+  }
+  if (key === "sightSets") {
+    rows.forEach((set: any, s: number) => {
+      if (!Array.isArray(set) || !set.length) out.push(`sightSets[${s}] should be a non-empty list`);
+      (set || []).forEach((p: any, i: number) => {
+        if (!Array.isArray(p) || p.length !== 2 || !p[0] || !p[1]) {
+          out.push(`sightSets[${s}][${i}] should be [word, sentence]`);
+        }
+      });
+    });
+  }
+  if (key === "sentences") {
+    rows.forEach((s: any, i: number) => {
+      if (typeof s !== "string" || !s.trim()) out.push(`sentences[${i}] should be a non-empty string`);
+    });
+  }
+  if (key === "stories") {
+    rows.forEach((s: any, i: number) => {
+      if (!Array.isArray(s.lines) || s.lines.length < 2) {
+        out.push(`stories[${i}] needs at least 2 lines`);
+      } else {
+        s.lines.forEach((l: any, j: number) => {
+          if (typeof l !== "string" || !l.trim()) out.push(`stories[${i}].lines[${j}] should be text`);
+        });
+      }
+      if (!s.q) out.push(`stories[${i}] needs a question`);
+      if (!Array.isArray(s.options) || s.options.length < 2) out.push(`stories[${i}] needs 2+ options`);
+      if (!Number.isInteger(s.answer) || s.answer < 0 || s.answer >= (s.options || []).length) {
+        out.push(`stories[${i}].answer should index one of its options`);
+      }
+    });
+  }
+  if (key === "numberWords") {
+    if (rows.length !== 20) out.push("numberWords should have 20 entries");
+    rows.forEach((w: any, i: number) => {
+      if (!/^[a-z]+$/.test(String(w))) out.push(`numberWords[${i}] should be lowercase letters`);
+    });
+  }
+  if (key === "countObjects") {
+    if (rows.length < 20) out.push("countObjects should have at least 20 emoji");
+  }
+  if (key === "shapes") {
+    const allowed = ["circle", "square", "triangle", "rectangle", "star", "heart"];
+    rows.forEach((s: any, i: number) => {
+      if (!allowed.includes(String(s.name))) {
+        out.push(`shapes[${i}] "${s.name}" has no SVG in apps/shapes.html (allowed: ${allowed.join(", ")})`);
+      }
+    });
+  }
+  if (key === "animals" || key === "colors" || key === "firstWords") {
+    rows.forEach((r: any, i: number) => {
+      if (!r[0] || !r[1]) out.push(`${key}[${i}] should be [name, emoji/colour]`);
+    });
+  }
+  return out;
+}
+
+/* ---------------- the whole-tree check ---------------- */
+
+export type CheckOptions = {
+  manifest: Manifest;
+  bandKeys: string[];
+  games: Record<string, unknown>;
+  packs: PackInput[];
+  shim: Record<string, unknown> | null;
+  limits?: { packBytes: number; totalBytes: number };
+};
+
+/** Every rule from the brief, over an injected tree so a fixture can fail it. */
+export function checkPacks(opts: CheckOptions): string[] {
+  const { manifest, bandKeys, games, packs, shim } = opts;
+  const limits = opts.limits || LIMITS;
+  const errors: string[] = [];
+  const byRel = new Map(packs.map((p) => [p.rel, p]));
+
+  // --- manifest shape -----------------------------------------------
+  if (!manifest || typeof manifest.bands !== "object") return ["content/manifest.json has no bands"];
+  bandKeys.forEach((b) => {
+    if (!manifest.bands[b]) errors.push(`manifest is missing the "${b}" band`);
+  });
+  Object.keys(manifest.bands).forEach((b) => {
+    if (!bandKeys.includes(b)) {
+      errors.push(`manifest band "${b}" is not an age band (${bandKeys.join(", ")})`);
+    }
+  });
+
+  // graphemes accumulate: a later band never stops teaching what an earlier one did
+  let prevG: string[] = [];
+  bandKeys.filter((b) => manifest.bands[b]).forEach((b) => {
+    const band = manifest.bands[b];
+    if (!Array.isArray(band.graphemes) || !band.graphemes.length) {
+      errors.push(`band "${b}" needs a non-empty graphemes list`);
+    } else {
+      band.graphemes.forEach((g) => {
+        if (!/^[a-z]+$/.test(g)) errors.push(`band "${b}" grapheme "${g}" should be lowercase letters`);
+      });
+      if (new Set(band.graphemes).size !== band.graphemes.length) {
+        errors.push(`band "${b}" lists a grapheme twice`);
+      }
+      prevG.forEach((g) => {
+        if (!band.graphemes.includes(g)) {
+          errors.push(`band "${b}" dropped the grapheme "${g}" taught earlier`);
+        }
+      });
+      prevG = band.graphemes;
+    }
+    if (!Array.isArray(band.sightWords)) errors.push(`band "${b}" needs a sightWords list (may be empty)`);
+    const areas = band.areas || {};
+    if (!Object.keys(areas).length) errors.push(`band "${b}" serves no content areas`);
+    Object.keys(areas).forEach((area) => {
+      if (!AREA_KEYS[area]) {
+        errors.push(`band "${b}" area "${area}" is not one of ${Object.keys(AREA_KEYS).join(", ")}`);
+      }
+    });
+  });
+
+  // --- every manifest entry exists, and every pack file is in the manifest ---
+  // The inventory for the decodability check is every pattern any band teaches:
+  // a word is judged on the spelling a reader sees, not on what could spell it.
+  const inventory: string[] = [];
+  bandKeys.forEach((b) => {
+    const g = manifest.bands[b] && manifest.bands[b].graphemes;
+    if (Array.isArray(g)) g.forEach((x: string) => inventory.push(x));
+  });
+  const listed = new Set<string>();
+  bandKeys.filter((b) => manifest.bands[b]).forEach((b) => {
+    const band = manifest.bands[b];
+    const areas = band.areas || {};
+    Object.keys(areas).forEach((area) => {
+      const entry = areas[area];
+      const want = `content/${b}/${area}.js`;
+      if (entry.file !== want) {
+        errors.push(`manifest ${b}/${area} file should be "${want}" (got "${entry.file}")`);
+      }
+      listed.add(entry.file);
+      if (!Array.isArray(entry.games) || !entry.games.length) {
+        errors.push(`manifest ${b}/${area} should list the game slugs it serves`);
+      }
+      (entry.games || []).forEach((slug: string) => {
+        if (!games[slug]) {
+          errors.push(`manifest ${b}/${area} serves "${slug}", which is not in plan-core GAMES`);
+        }
+      });
+
+      const pack = byRel.get(entry.file);
+      if (!pack) {
+        errors.push(`manifest ${b}/${area} points at ${entry.file}, which does not exist`);
+        return;
+      }
+      if (pack.error) {
+        errors.push(`${entry.file} ${pack.error}`);
+        return;
+      }
+      if (pack.band !== b || pack.area !== area) {
+        errors.push(`${entry.file} registers "${pack.band}/${pack.area}" but sits at ${b}/${area}`);
+      }
+      if (pack.bytes > limits.packBytes) {
+        errors.push(`${entry.file} is ${kb(pack.bytes)} (budget ${kb(limits.packBytes)} per pack)`);
+      }
+      checkPackData(entry.file, area, pack.data || {}, band, inventory, errors);
+    });
+  });
+  packs.forEach((p) => {
+    if (!listed.has(p.rel)) errors.push(`${p.rel} is not listed in content/manifest.json`);
+  });
+
+  // --- total precache of packs -------------------------------------
+  const total = [...byRel.values()].reduce((n, p) => n + p.bytes, 0);
+  if (total > limits.totalBytes) {
+    errors.push(`content packs total ${kb(total)} (budget ${kb(limits.totalBytes)} for the whole set)`);
+  }
+
+  // --- the shim must be the found band's packs, nothing more ---------
+  if (!shim) {
+    errors.push("shared/data.js did not define Pop.data (run `deno task packs`)");
+  } else {
+    const merged: Record<string, unknown> = {};
+    const found = manifest.bands.found || { areas: {} };
+    Object.keys(found.areas || {}).forEach((area) => {
+      const pack = byRel.get(found.areas[area].file);
+      if (pack && pack.data) Object.assign(merged, pack.data);
+    });
+    if (stable(merged) !== stable(shim)) {
+      errors.push(
+        "shared/data.js is out of step with the found packs " +
+          "(the Pop.data shim the existing games read) — run `deno task packs`",
+      );
+    }
+  }
+  return errors;
+}
+
+/** One pack's contents: keys allowed in its area, unique ids, decodable text. */
+function checkPackData(
+  rel: string,
+  area: string,
+  data: any,
+  band: BandEntry,
+  inventory: string[],
+  errors: string[],
+) {
+  const allowed = AREA_KEYS[area] || [];
+  const keys = Object.keys(data);
+  if (!keys.length) errors.push(`${rel} defines no content keys`);
+  keys.forEach((key) => {
+    if (!allowed.includes(key)) errors.push(`${rel} defines "${key}", which is not a ${area} key`);
+  });
+  keys.filter((k) => allowed.includes(k)).forEach((key) => {
+    shapeErrors(key, data).forEach((e) => errors.push(`${rel}: ${e}`));
+    const ids = idsOf(key, data);
+    const seen = new Set<string>();
+    ids.forEach((id) => {
+      if (!id) return;
+      if (seen.has(id)) errors.push(`${rel}: duplicate id "${id}" in ${key}`);
+      seen.add(id);
+    });
+    const sight = new Set(band.sightWords || []);
+    textOf(key, data).forEach((text) => {
+      String(text).split(/\s+/).forEach((token) => {
+        const word = token.toLowerCase().replace(/[^a-z']/g, "");
+        if (!word || sight.has(word)) return;
+        word.split("'").forEach((part) => {
+          if (part && !decodable(part, band.graphemes || [], inventory)) {
+            errors.push(
+              `${rel}: "${part}" (in ${key}: "${text}") uses a grapheme ${
+                band.sightWords ? "beyond" : "outside"
+              } this band's list and isn't a sight word`,
+            );
+          }
+        });
+      });
+    });
+  });
+}
+
+function kb(n: number): string {
+  return (n / 1024).toFixed(1) + " KB";
+}
+
+/** JSON with sorted object keys, so two trees compare regardless of key order. */
+export function stable(value: unknown): string {
+  const walk = (v: any): any => {
+    if (Array.isArray(v)) return v.map(walk);
+    if (v && typeof v === "object") {
+      const out: Record<string, any> = {};
+      Object.keys(v).sort().forEach((k) => (out[k] = walk(v[k])));
+      return out;
+    }
+    return v;
+  };
+  return JSON.stringify(walk(value));
+}
+
+/* ---------------- the shim generator ---------------- */
+
+/** shared/data.js: the merged `found` packs, inlined so Pop.data still answers
+    synchronously for the games that read it at startup. */
+export function shimSource(manifest: Manifest, packs: PackInput[]): string {
+  const byRel = new Map(packs.map((p) => [p.rel, p]));
+  const found = manifest.bands.found || { areas: {} };
+  const data: Record<string, unknown> = {};
+  const areas = Object.keys(found.areas || {});
+  areas.forEach((area) => {
+    const pack = byRel.get(found.areas[area].file);
+    if (pack && pack.data) Object.assign(data, pack.data);
+  });
+  return [
+    "/* ===========================================================",
+    "   Pop Learning — bundled content (GENERATED — do not edit by hand)",
+    "   Merged from content/found/*.js so Pop.data still answers",
+    "   synchronously for the games that read it at startup. Edit the",
+    "   packs, then run `deno task packs` (writes this file) and",
+    "   `deno task stamp` (busts the offline cache).",
+    "   =========================================================== */",
+    "(function (global) {",
+    '  "use strict";',
+    "  global.Pop = global.Pop || {};",
+    "  global.Pop.data = " + JSON.stringify(data, null, 2).replace(/\n/g, "\n  ") + ";",
+    "})(window);",
+    "",
+  ].join("\n");
+}
+
+/** Merge every pack the manifest names, `found` first — used by tests. */
+export function loadAll(manifest: Manifest): PackInput[] {
+  return manifestFiles(manifest).map(loadPack);
+}
+
+/** Every .js pack file actually on disk under content/, manifest or not. */
+export function diskPackFiles(): string[] {
+  const out: string[] = [];
+  const root = path.join(ROOT, "content");
+  for (const band of fs.readdirSync(root).sort()) {
+    const dir = path.join(root, band);
+    if (!fs.statSync(dir).isDirectory()) continue;
+    for (const f of fs.readdirSync(dir).sort()) {
+      if (f.endsWith(".js")) out.push(`content/${band}/${f}`);
+    }
+  }
+  return out;
+}
+
+/** Run shared/content.js in a bare sandbox and hand back PopContent, so the
+    validator can check the loader's area map against AREA_KEYS. */
+export function loadLoader(): any | null {
+  const src = fs.readFileSync(path.join(ROOT, "shared/content.js"), "utf8");
+  const win: any = {};
+  const doc = {
+    currentScript: null,
+    getElementsByTagName: () => [],
+    createElement: () => ({}),
+    head: { appendChild: () => {} },
+  };
+  try {
+    new Function("window", "document", "setTimeout", "clearTimeout", src)(win, doc, () => 0, () => {});
+  } catch (_e) {
+    return null;
+  }
+  return win.PopContent || null;
+}
+
+/* ---------------- CLI: deno task packs [--check] ---------------- */
+if (import.meta.main) {
+  const manifest = readManifest();
+  const packs = loadAll(manifest);
+  const broken = packs.filter((p) => p.error);
+  if (broken.length) {
+    broken.forEach((p) => console.error(`✗ ${p.rel}: ${p.error}`));
+    Deno.exit(1);
+  }
+  const next = shimSource(manifest, packs);
+  const target = path.join(ROOT, "shared/data.js");
+  const had = fs.existsSync(target) ? fs.readFileSync(target, "utf8") : "";
+  const bytes = packs.reduce((n, p) => n + p.bytes, 0);
+  if (Deno.args.includes("--check")) {
+    const same = had.length && stable(parseShim(had)) === stable(parseShim(next));
+    console.log(
+      same
+        ? `= shared/data.js already matches the found packs (${packs.length} packs, ${kb(bytes)} of content)`
+        : "✗ shared/data.js is out of step with content/found/*.js — run `deno task packs`",
+    );
+    Deno.exit(same ? 0 : 1);
+  }
+  fs.writeFileSync(target, next);
+  console.log(`✓ packs: shared/data.js rebuilt from ${packs.length} packs (${kb(bytes)} of content)`);
+}
+
+/** Pop.data out of a data.js source, for the --check comparison. */
+export function parseShim(src: string): Record<string, unknown> | null {
+  const win: any = {};
+  new Function("window", src)(win);
+  return (win.Pop && win.Pop.data) || null;
+}

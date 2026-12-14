@@ -11,6 +11,10 @@ declare global {
     PopPlanCore?: any;
     // deno-lint-ignore no-explicit-any
     PopProfileCore?: any;
+    // deno-lint-ignore no-explicit-any
+    PopContent?: any;
+    // deno-lint-ignore no-explicit-any
+    PopContentPacks?: any;
   }
   // deno-lint-ignore no-var no-explicit-any
   var Pop: any;
@@ -18,4 +22,6 @@ declare global {
   var PopPlanCore: any;
   // deno-lint-ignore no-var no-explicit-any
   var PopProfileCore: any;
+  // deno-lint-ignore no-var no-explicit-any
+  var PopContent: any;
 }

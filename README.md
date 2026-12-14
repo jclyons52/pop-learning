@@ -66,8 +66,11 @@ shared/pop.css          shared design system (the "crayon box" look)
 shared/pop.js           speech, sparkle, PWA wiring, progress + activity tracking
 shared/qrcode.js        vendored QR generator (MIT, offline)
 shared/share.js         share / QR-code modal (Pop.showShareQR)
-shared/data.js          all word / phonics / number content (Pop.data)
+shared/data.js          bundled content (GENERATED from content/found/*; Pop.data shim)
+shared/content.js       loads a band/area content pack on demand (PopContent)
 shared/plan.js          the daily-plan engine (curriculum, mastery, streak)
+content/manifest.json   band -> area -> pack file + games, graphemes, sight words
+content/<band>/<area>.js  one content pack per age band and area
 sounds/                 recorded phoneme clips + manifest (RECORDING.md)
 manifest.webmanifest    install metadata
 service-worker.js       offline caching (bump VERSION when files change)
@@ -118,9 +121,9 @@ runner (the validators use `node:` built-ins, which Deno provides). No `npm`.
 
 ```bash
 deno task fmt        # format (deno fmt);  fmt:check verifies in CI
-deno task syntax     # every inline + shared script parses
-deno task test       # unit tests for the plan logic + server API (deno test)
-deno task validate   # game-data integrity + plan/cache contract + SW-hash guard
+deno task syntax     # every inline + shared + content script parses
+deno task validate   # content packs, game-data integrity, plan/cache contract, SW hash
+deno task test       # unit tests for the plan logic, the packs, the server API
 deno task check      # type-check the JSDoc-typed core + server (deno check)
 deno task all        # all of the above (what CI runs)
 ```
@@ -131,6 +134,31 @@ precached file, run **`deno task stamp`** to refresh the service-worker asset
 hash (the offline cache name includes it, so caches bust automatically — and
 `validate` fails if you forget). CI runs everything on push
 (`.github/workflows/ci.yml`).
+
+## Content packs
+
+Content is per age band and area, so a band's stories, word lists and maths sets
+load and validate on their own instead of shipping in one file to every page:
+
+- `content/<band>/<area>.js` — a data-only file that registers one
+  `band/area` entry on `window.PopContentPacks` (`found`, `y12`, `y34`, `y56`,
+  `pre`; areas `phonics`, `reading`, `maths`, `words`).
+- `content/manifest.json` — band -> area -> pack file -> the game slugs it
+  serves, plus the band's `graphemes` (what has been taught by the end of that
+  band) and `sightWords` (heart words allowed before they are decodable).
+- `shared/content.js` — `PopContent.load(band, area)` (a promise, cached in
+  memory, falls back to `Pop.data` so a game never hangs) and
+  `PopContent.loadBand(band)`.
+- `shared/data.js` — **generated** from `content/found/*` by `deno task packs`,
+  so the 27 games that read `Pop.data` at startup keep working unchanged.
+- `service-worker.js` — precaches every pack (offline-first) but only the
+  selected band's packs are executed.
+
+Editing content: change the pack, then run `deno task packs` (rewrites
+`shared/data.js`) and `deno task stamp`. `deno task validate` enforces the rest:
+every manifest entry exists, no duplicate ids in a pack, every game slug is in
+`plan-core` GAMES, text only uses graphemes taught by that band (or its sight
+words), <= 40 KB per pack and <= 350 KB of packs in total.
 
 ## Regenerating the icons
 

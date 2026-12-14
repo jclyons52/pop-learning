@@ -31,6 +31,16 @@ for (const rel of htmlFiles.sort()) {
 for (const f of fs.readdirSync(path.join(ROOT, "shared"))) {
   if (f.endsWith(".js")) compile(fs.readFileSync(path.join(ROOT, "shared", f), "utf8"), "shared/" + f);
 }
+// Content packs are data-only files that run in the browser too, so a syntax
+// error in one must fail here and not at a child's tap.
+const contentRoot = path.join(ROOT, "content");
+for (const band of fs.readdirSync(contentRoot).sort()) {
+  const dir = path.join(contentRoot, band);
+  if (!fs.statSync(dir).isDirectory()) continue;
+  for (const f of fs.readdirSync(dir).sort()) {
+    if (f.endsWith(".js")) compile(fs.readFileSync(path.join(dir, f), "utf8"), `content/${band}/${f}`);
+  }
+}
 
 if (bad) {
   console.error(`\n✗ syntax-check: ${bad} file(s) with errors`);

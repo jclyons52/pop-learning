@@ -2,11 +2,11 @@
    Precaches the whole suite so it runs offline once installed. */
 "use strict";
 
-var VERSION = "pop-v13";
+var VERSION = "pop-v14";
 // ASSETS_HASH is a digest of every precached file, written by `deno task stamp`.
 // Because the cache name includes it, the cache busts automatically whenever
-// any asset changes — CI fails if this is stale (see tests/validate.js).
-var ASSETS_HASH = "aa4998f557";
+// any asset changes — CI fails if this is stale (see scripts/validate.ts).
+var ASSETS_HASH = "33bfa2823b";
 var CACHE = "pop-cache-" + VERSION + "-" + ASSETS_HASH;
 
 // All paths are relative to this script (the repo root).
@@ -21,9 +21,30 @@ var PRECACHE = [
   "shared/qrcode.js",
   "shared/share.js",
   "shared/data.js",
+  "shared/content.js",
   "shared/plan-core.js",
   "shared/plan.js",
   "sounds/manifest.json",
+  // Content packs: cached as bytes for every band (offline-first is the
+  // product promise) but only the selected band's are ever executed — that is
+  // shared/content.js's job, at the moment a game needs them.
+  "content/manifest.json",
+  "content/pre/phonics.js",
+  "content/pre/maths.js",
+  "content/pre/words.js",
+  "content/found/phonics.js",
+  "content/found/reading.js",
+  "content/found/maths.js",
+  "content/found/words.js",
+  "content/y12/phonics.js",
+  "content/y12/reading.js",
+  "content/y12/maths.js",
+  "content/y34/phonics.js",
+  "content/y34/reading.js",
+  "content/y34/maths.js",
+  "content/y56/phonics.js",
+  "content/y56/reading.js",
+  "content/y56/maths.js",
   "apps/animal-pop.html",
   "apps/color-pop.html",
   "apps/where-is-it.html",

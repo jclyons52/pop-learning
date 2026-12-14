@@ -1,0 +1,60 @@
+/* Pop Learning content pack — pre / maths.
+   Data only: shared/content.js loads this file on demand and merges the keys. */
+(function (global) {
+  "use strict";
+  var r = global.PopContentPacks || (global.PopContentPacks = {});
+  r["pre/maths"] = {
+    numberWords: [
+      "one",
+      "two",
+      "three",
+      "four",
+      "five",
+      "six",
+      "seven",
+      "eight",
+      "nine",
+      "ten",
+      "eleven",
+      "twelve",
+      "thirteen",
+      "fourteen",
+      "fifteen",
+      "sixteen",
+      "seventeen",
+      "eighteen",
+      "nineteen",
+      "twenty",
+    ],
+    countObjects: [
+      "🍎",
+      "⭐",
+      "🐟",
+      "🎈",
+      "🍓",
+      "🐤",
+      "🌸",
+      "🚗",
+      "🐞",
+      "🍊",
+      "🦋",
+      "🐠",
+      "🌼",
+      "🍇",
+      "🐧",
+      "🍪",
+      "🌟",
+      "🐬",
+      "🍉",
+      "🐝",
+    ],
+    shapes: [
+      { name: "circle" },
+      { name: "square" },
+      { name: "triangle" },
+      { name: "rectangle" },
+      { name: "star" },
+      { name: "heart" },
+    ],
+  };
+})(window);

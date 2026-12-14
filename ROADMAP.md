@@ -64,6 +64,11 @@ ads. Don't let new features compete with the actual reading.
   letter-sounds heat grid, and a per-game table so you can see what's sticking.
 - **Shared content module** (`shared/data.js`) — all word/phonics lists in one
   place; the duplicated letter list is now shared.
+- **Content packs** (`content/<band>/<area>.js` + `content/manifest.json`) —
+  each age band's phonics, reading, maths and first-word content in its own
+  file, loaded on demand by `shared/content.js` and validated per band
+  (graphemes, duplicate ids, game slugs, size budget). One curated set per
+  band from pre-reader to Year 5-6, instead of one file for every page.
 
 ---
 

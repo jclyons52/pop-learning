@@ -1,8 +1,10 @@
 // Content + contract validator. Catches the regressions unit tests can't:
-// malformed game data, a game missing from the plan or the offline cache, and a
-// stale service-worker hash (the stale-cache bug). Exits non-zero on failure.
-// Run: deno run --allow-read tests/validate.js
+// malformed game data, a band pack that breaks its area's contract, a game
+// missing from the plan or the offline cache, and a stale service-worker hash
+// (the stale-cache bug). Exits non-zero on failure.
+// Run: deno task validate
 import fs from "node:fs";
+import path from "node:path";
 import "../shared/plan-core.js"; // sets globalThis.PopPlanCore
 import {
   appSlugs,
@@ -11,8 +13,19 @@ import {
   loadData,
   parsePrecache,
   readAssetsHash,
+  ROOT,
   scriptSrcs,
 } from "./lib.ts";
+import {
+  AREA_KEYS,
+  BAND_KEYS,
+  checkPacks,
+  diskPackFiles,
+  LIMITS,
+  loadLoader,
+  loadPack,
+  readManifest,
+} from "./packs.ts";
 
 const C = globalThis.PopPlanCore;
 const errors: string[] = [];
@@ -20,7 +33,7 @@ const ok = (cond, msg) => {
   if (!cond) errors.push(msg);
 };
 
-/* ---------------- content integrity ---------------- */
+/* ---------------- bundled content (the Pop.data shim) ---------------- */
 const data = loadData();
 
 ok(Array.isArray(data.letters) && data.letters.length === 26, "letters should have 26 entries");
@@ -39,7 +52,7 @@ data.cvc.forEach((w, i) => {
 
 [["digraphs", 4], ["blends", 4], ["vowelTeams", 3]].forEach(([key, len]) => {
   data[key].forEach((row, i) => {
-    ok(row.length >= len, `${key}[${i}] is malformed`);
+    ok(row.length >= (len as number), `${key}[${i}] is malformed`);
     ok(/^[a-z]+$/.test(row[0]), `${key}[${i}] pattern "${row[0]}" should be lowercase letters`);
     ok(!!row[1] && !!row[2], `${key}[${i}] needs a word and an emoji`);
   });
@@ -58,10 +71,6 @@ ok(
   data.phonicsCheck.some((w) => w.real) && data.phonicsCheck.some((w) => !w.real),
   "phonicsCheck needs both real and made-up words",
 );
-data.phonicsCheck.forEach((w, i) => {
-  ok(/^[a-z]+$/.test(w.word), `phonicsCheck[${i}] "${w.word}" should be lowercase`);
-  ok(typeof w.real === "boolean", `phonicsCheck[${i}] needs a boolean "real"`);
-});
 
 ok(Array.isArray(data.numberWords) && data.numberWords.length === 20, "numberWords should have 20 entries");
 ok(data.countObjects.length >= 20, "countObjects should have at least 20 emoji");
@@ -70,6 +79,39 @@ data.sightSets.forEach((set, s) =>
     ok(pair.length === 2 && pair[0] && pair[1], `sightSets[${s}][${i}] should be [word, sentence]`);
   })
 );
+
+/* ---------------- content packs: manifest, packs, graphemes, budget ------ */
+const manifest = readManifest();
+const packs = diskPackFiles().map(loadPack);
+checkPacks({ manifest, bandKeys: BAND_KEYS, games: C.GAMES, packs, shim: data })
+  .forEach((e) => errors.push(e));
+
+/* the loader's own area map must agree with the validator's */
+const loader = loadLoader();
+if (!loader) {
+  errors.push("shared/content.js did not define PopContent (does it still parse?)");
+} else {
+  ["load", "loadBand", "bundled", "currentBand"].forEach((fn) => {
+    ok(typeof loader[fn] === "function", `PopContent.${fn} is missing from shared/content.js`);
+  });
+  Object.keys(AREA_KEYS).forEach((area) => {
+    const mine = [...(loader.PACK_KEYS?.[area] || [])].sort().join(",");
+    const theirs = [...AREA_KEYS[area]].sort().join(",");
+    ok(mine === theirs, `PopContent.PACK_KEYS.${area} disagrees with AREA_KEYS in scripts/packs.ts`);
+  });
+  ok(
+    BAND_KEYS.join(",") === C.BAND_KEYS.join(","),
+    `scripts/packs.ts BAND_KEYS (${BAND_KEYS.join(", ")}) must mirror plan-core's BAND_KEYS (${
+      C.BAND_KEYS.join(", ")
+    })`,
+  );
+  ok(
+    loader.BANDS.join(",") === C.BAND_KEYS.join(","),
+    `PopContent.BANDS in shared/content.js (${
+      loader.BANDS.join(", ")
+    }) disagrees with plan-core's BAND_KEYS (${C.BAND_KEYS.join(", ")})`,
+  );
+}
 
 /* ---------------- contract: games <-> files <-> plan <-> cache ---------------- */
 const slugsOnDisk = appSlugs();
@@ -97,10 +139,20 @@ slugsOnDisk.forEach((slug) => {
   "shared/qrcode.js",
   "shared/share.js",
   "shared/data.js",
+  "shared/content.js",
   "shared/plan-core.js",
   "shared/plan.js",
+  "content/manifest.json",
 ]
   .forEach((f) => ok(precache.includes(f), `${f} is not in the service-worker PRECACHE`));
+
+/* every pack is precached (offline-first) but only executed per band */
+packs.forEach((p) => {
+  ok(precache.includes(p.rel), `${p.rel} is not in the service-worker PRECACHE`);
+});
+precache
+  .filter((f) => f.startsWith("content/") && f.endsWith(".js"))
+  .forEach((f) => ok(packs.some((p) => p.rel === f), `${f} is precached but not a manifest pack`));
 
 C.READING.concat(C.NUMBERS).forEach((stage) =>
   stage.games.forEach((slug) => {
@@ -139,11 +191,29 @@ ok(
 );
 
 /* ---------------- report ---------------- */
+const packBytes = packs.reduce((n, p) => n + p.bytes, 0);
+const biggest = packs.slice().sort((a, b) => b.bytes - a.bytes)[0];
+const precacheBytes = precache.filter((f) => f !== "./").reduce((n, f) => {
+  try {
+    return n + fs.statSync(path.join(ROOT, f)).size;
+  } catch (_e) {
+    return n;
+  }
+}, 0);
+const kb = (n: number) => (n / 1024).toFixed(1) + " KB";
+console.log(
+  `  packs: ${packs.length} files, ${kb(packBytes)} total ` +
+    `(budget ${kb(LIMITS.totalBytes)}), largest ${biggest ? biggest.rel + " " + kb(biggest.bytes) : "-"} ` +
+    `(budget ${kb(LIMITS.packBytes)} per pack)`,
+);
+console.log(`  precache: ${precache.length - 1} files, ${kb(precacheBytes)} stamped on first load`);
+
 if (errors.length) {
   console.error("✗ validate: " + errors.length + " problem(s):\n");
   errors.forEach((e) => console.error("  • " + e));
   Deno.exit(1);
 }
 console.log(
-  "✓ validate: content, contract and service-worker cache all consistent (" + slugsInPlan.length + " games).",
+  "✓ validate: content, packs, contract and service-worker cache all consistent (" + slugsInPlan.length +
+    " games).",
 );
