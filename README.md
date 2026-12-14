@@ -105,15 +105,28 @@ Create an account from the sign-up page (`/signup`), then add students from the
 dashboard. The server also serves the static app, so use it on whatever port
 you want the whole thing on.
 
+Teaching a class? `/dashboard/class` issues one 6-character **class code** for
+the account. A child enters it once on their device and is added to the class
+list under their own profile name — no typing by the teacher.
+
 ### How progress sync works
 
 - On a device, background progress is stored in `localStorage` (fully offline).
-- Linking a device to a dashboard student uses a 4-letter **link code**
-  (`/api/link`), then the device pushes its progress to the server
-  (`/api/progress`). Sync is best-effort and re-triggers when the device comes
-  back online, so the app keeps working with no connection.
+- One tablet, several children: each **device profile** keeps its own
+  `pop.<profileId>.studentId`, so the second child's play never overwrites the
+  first child's mirror. Linking (`/api/link`) is per profile.
+- A linked device pushes its current profile's own numbers to `POST /api/sync`
+  — progress, the activity map, seconds played, streak, age band and stage
+  pins — in one request, so the class table and the weekly report always read
+  one child's data. `/api/progress` (progress only) is still served for a
+  device on an older cached service worker.
+- Sync is best-effort and re-triggers when the device comes back online, so the
+  app keeps working with no connection.
 - The dashboard is read-only for parents — progress lives on the device and is
-  mirrored server-side for the teacher view.
+  mirrored server-side for the teacher view. `/dashboard/student/:id/report`
+  prints one A4 page (band and stage, secure skills, three things to practise
+  next, streak, minutes, the week's grid) and offers a copy-out block to paste
+  into a message to a teacher; nothing is emailed.
 
 ## Tests & checks
 

@@ -550,8 +550,18 @@
       body: JSON.stringify({ code: code, name: prof ? prof.name : "" }),
     })
       .then(function (res) {
-        if (!res.ok) throw new Error("Invalid link code");
-        return res.json();
+        if (res.ok) return res.json();
+        // Read the server's own words: "class is full" and "too many tries"
+        // are things a grown-up can act on, and calling them all "invalid code"
+        // sends them looking for the wrong problem.
+        return res.json().then(
+          function (data) {
+            throw new Error((data && data.error) || "Invalid link code");
+          },
+          function () {
+            throw new Error("Invalid link code");
+          },
+        );
       })
       .then(function (data) {
         writePart("studentId", data.studentId);

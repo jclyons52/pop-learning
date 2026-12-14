@@ -80,11 +80,13 @@ async function studentsOn(cookie: string): Promise<{ name: string; code: string;
 }
 
 /** POST /api/link the way a device does (code, and a profile name for a class code). */
-async function link(bodyObj: any): Promise<Response> {
+async function link(bodyObj: any, deviceIp?: string): Promise<Response> {
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  if (deviceIp) headers["X-Forwarded-For"] = deviceIp;
   return await app.request(
     new Request("http://localhost/api/link", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers,
       body: JSON.stringify(bodyObj),
     }),
   );
@@ -703,4 +705,113 @@ Deno.test("POST /api/sync keeps a part it was not sent, and ignores an unknown b
   // a band the plan does not know is dropped rather than stored
   assertEquals((await sync(linked.studentId, { level: "not-a-band" })).status, 200);
   assertStringIncludes(await body(`/dashboard/student/${student.id}/report`, cookie), "Letter Patterns");
+});
+
+// --- the stage a child's own device pinned is the stage the report names ---
+
+Deno.test("A pinned stage from the device is what the class page and report show", async () => {
+  const C = (globalThis as any).PopPlanCore;
+  const { cookie } = await signupAndLogin("pinnedstage");
+  await addStudent(cookie, "Pinned");
+  const pinned = (await studentsOn(cookie)).find((r) => r.name === "Pinned")!;
+  const linked = await (await link({ code: pinned.code, name: "Pinned" })).json();
+
+  // The screener (or a grown-up stepper) pins the stage; the device sends the
+  // pins it is playing under, and the grown-up pages must agree with the device.
+  const stages = C.trackStages("y34", "reading");
+  const pin = 3;
+  assertEquals(
+    (await sync(linked.studentId, {
+      progress: { spell: { sun: { seen: 2, right: 2 } } },
+      overrides: { reading: pin },
+      level: "y34",
+    })).status,
+    200,
+  );
+
+  // names like "Spelling & Check" are HTML-escaped on the way out
+  const stageName = String(stages[pin].name).replace(/&/g, "&amp;");
+  const report = await body(`/dashboard/student/${pinned.id}/report`, cookie);
+  assertStringIncludes(report, `Reading stage ${pin + 1}/${stages.length}`);
+  assertStringIncludes(report, stageName);
+  assertStringIncludes(report, `Reading stage: ${stageName} of ${stages.length}`);
+  assertStringIncludes(await body("/dashboard/class", cookie), stageName);
+});
+
+// --- removing a child ---
+
+Deno.test("A teacher can remove a child, and the removal is private to the account", async () => {
+  const { cookie } = await signupAndLogin("remover");
+  await addStudent(cookie, "Wrong Entry");
+  await addStudent(cookie, "Staying");
+  const rows = await studentsOn(cookie);
+  const wrong = rows.find((r) => r.name === "Wrong Entry")!;
+  const staying = rows.find((r) => r.name === "Staying")!;
+  const linked = await (await link({ code: wrong.code, name: "Wrong Entry" })).json();
+  await sync(linked.studentId, { progress: { spell: { sun: { seen: 1, right: 1 } } } });
+
+  // another account cannot delete it
+  const { cookie: stranger } = await signupAndLogin("removerstranger");
+  const notTheirs = await app.request(
+    new Request(`http://localhost/dashboard/student/${wrong.id}/delete`, {
+      method: "POST",
+      headers: { Cookie: stranger },
+    }),
+  );
+  assertEquals(notTheirs.status, 404);
+  assertEquals((await get(`/dashboard/student/${wrong.id}`, cookie)).status, 200);
+
+  // the owner can, and it takes the link code and the record with it
+  const removed = await app.request(
+    new Request(`http://localhost/dashboard/student/${wrong.id}/delete`, {
+      method: "POST",
+      headers: { Cookie: cookie, "Content-Type": "application/x-www-form-urlencoded" },
+      body: "back=class",
+    }),
+  );
+  assertEquals(removed.status, 302);
+  assertEquals(removed.headers.get("location"), "/dashboard/class");
+  const dash = await body("/dashboard", cookie);
+  assert(!dash.includes("Wrong Entry"), "the removed child should be gone from the dashboard");
+  assertStringIncludes(dash, "Staying");
+  assertEquals((await get(`/dashboard/student/${wrong.id}`, cookie)).status, 404);
+  assertEquals((await get(`/dashboard/student/${wrong.id}/report`, cookie)).status, 404);
+  assertEquals((await link({ code: wrong.code, name: "Wrong Entry" })).status, 400); // code retired
+  // a second delete of the same child is a 404, not a crash
+  assertEquals(
+    (await app.request(
+      new Request(`http://localhost/dashboard/student/${wrong.id}/delete`, {
+        method: "POST",
+        headers: { Cookie: cookie },
+      }),
+    )).status,
+    404,
+  );
+  assert(staying.id !== wrong.id);
+});
+
+// --- class joins are rate limited per device ---
+
+Deno.test("A device cannot join a class code without limit", async () => {
+  const { cookie } = await signupAndLogin("joinlimit");
+  await app.request(
+    new Request("http://localhost/dashboard/class/code", { method: "POST", headers: { Cookie: cookie } }),
+  );
+  const classCode = /link-code">([A-Z0-9]{6})</.exec(await body("/dashboard/class", cookie))![1];
+
+  const device = "203.0.113.9";
+  let lastStatus = 0, lastError = "";
+  for (let i = 0; i < 13; i++) {
+    const res = await link({ code: classCode, name: "Kid " + i }, device);
+    lastStatus = res.status;
+    if (res.status === 429) {
+      lastError = (await res.json()).error;
+      break;
+    }
+    assertEquals(res.status, 200);
+  }
+  assertEquals(lastStatus, 429);
+  assertStringIncludes(lastError, "Too many joins");
+  // a different device is unaffected by another's burst
+  assertEquals((await link({ code: classCode, name: "Someone Else" }, "198.51.100.4")).status, 200);
 });

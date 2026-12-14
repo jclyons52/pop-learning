@@ -192,6 +192,7 @@ type StudentData = {
   activity: any;
   streak: any;
   time: any;
+  overrides: any;
   meta: any;
 };
 
@@ -210,11 +211,12 @@ async function listStudents(parentId: string): Promise<any[]> {
 
 async function loadStudentData(student: any): Promise<StudentData> {
   const id = student.id;
-  const [progress, activity, streak, time, meta] = await Promise.all([
+  const [progress, activity, streak, time, overrides, meta] = await Promise.all([
     kv.get(["progress", id]),
     kv.get(["activity", id]),
     kv.get(["streak", id]),
     kv.get(["time", id]),
+    kv.get(["overrides", id]),
     kv.get(["student_meta", id]),
   ]);
   return {
@@ -223,6 +225,10 @@ async function loadStudentData(student: any): Promise<StudentData> {
     activity: activity.value || {},
     streak: streak.value || null,
     time: time.value || {},
+    // The stage pins are their own KV row (that is what /api/sync writes), so
+    // they must be read from there: a pinned stage is what the child's own
+    // device shows, and the report would otherwise name a different one.
+    overrides: overrides.value || {},
     meta: meta.value || {},
   };
 }
@@ -236,13 +242,63 @@ function studentSummary(d: StudentData) {
     streak: d.streak,
     time: d.time,
     level: d.meta?.level,
-    overrides: d.meta?.overrides,
+    overrides: d.overrides,
     today: localToday(),
   });
 }
 
 // --- accounts: students ---
 const MAX_CLASS_STUDENTS = 100;
+
+/** A class code is meant to be handed round a whole class, so the join it
+    unlocks is the one unauthenticated write here that can create rows. A
+    per-device ceiling keeps a bored child (or a leaked code) from filling the
+    class list; it is a speed bump, not a wall, so it is deliberately generous
+    and forgets: past the window the device may join again. */
+const JOIN_WINDOW_MS = 10 * 60 * 1000;
+const JOIN_MAX_PER_WINDOW = 12;
+const joinHits = new Map<string, number[]>();
+
+/** The caller's device, as far as we can tell. Behind a proxy the forward
+    header is the real answer; a browser talking to the server directly has
+    neither, so everyone shares the "unknown" bucket (which only makes the
+    ceiling stricter for a single-device deployment). */
+function callerKey(c: any): string {
+  const fwd = c.req.header("x-forwarded-for");
+  const ip = (fwd ? fwd.split(",")[0] : c.req.header("x-real-ip")) || "unknown";
+  return String(ip).trim();
+}
+
+function joinsUsed(key: string): number {
+  const now = Date.now();
+  const hits = (joinHits.get(key) || []).filter((t) => now - t < JOIN_WINDOW_MS);
+  joinHits.set(key, hits);
+  return hits.length;
+}
+
+function noteJoin(key: string) {
+  const hits = joinHits.get(key) || [];
+  hits.push(Date.now());
+  joinHits.set(key, hits);
+}
+
+/** Drop a student and everything filed under them, so a class list can be
+    corrected (a sibling joined by mistake, a duplicate from a second device).
+    Only the owning account can do this, and only its own student. */
+async function removeStudent(parentId: string, studentId: string): Promise<boolean> {
+  const res = await kv.get<any>(["students", parentId, studentId]);
+  const student = res.value;
+  if (!student) return false;
+  await kv.delete(["students", parentId, studentId]);
+  if (student.code) {
+    const linked = await kv.get(["link_codes", student.code]);
+    if (linked.value === studentId) await kv.delete(["link_codes", student.code]);
+  }
+  for (const part of ["progress", "activity", "streak", "time", "overrides", "student_meta"]) {
+    await kv.delete([part, studentId]);
+  }
+  return true;
+}
 
 /** A unique 4-letter personal link code. */
 async function newLinkCode(): Promise<string> {
@@ -454,6 +510,19 @@ app.get("/dashboard", authMiddleware, async (c) => {
                 </span>
                 <a href={`/dashboard/student/${s.id}`} style="margin-left: auto;">View Progress</a>
                 <a href={`/dashboard/student/${s.id}/report`}>Weekly Report</a>
+                <form
+                  method="post"
+                  action={`/dashboard/student/${s.id}/delete`}
+                  style="margin: 0;"
+                  onsubmit="return confirm('Remove this child and their practice record? This cannot be undone.');"
+                >
+                  <button
+                    type="submit"
+                    style="background: none; border: none; padding: 0; color: #b23b3b; font: inherit; text-decoration: underline; cursor: pointer;"
+                  >
+                    Remove
+                  </button>
+                </form>
               </li>
             ))}
           </ul>
@@ -489,6 +558,18 @@ app.post("/dashboard/student", authMiddleware, async (c) => {
   return c.redirect("/dashboard");
 });
 
+// Removing a child is part of running a class list: a sibling joins by mistake,
+// a second device makes a duplicate, a term ends. It deletes that child's rows
+// and their link code, and nothing outside the account can reach it.
+app.post("/dashboard/student/:id/delete", authMiddleware, async (c) => {
+  const parentId = c.get("userId");
+  const studentId = c.req.param("id");
+  const body = await c.req.parseBody();
+  const removed = await removeStudent(parentId, studentId);
+  if (!removed) throw new HTTPException(404, { message: "Student not found" });
+  return c.redirect(String(body.back || "") === "class" ? "/dashboard/class" : "/dashboard");
+});
+
 // --- Class view: every child on the account, side by side ---
 // A teacher wants one page: who is in the class, where each child sits, who has
 // practised and who has gone quiet, and which skills are secure. The per-child
@@ -500,11 +581,15 @@ app.get("/dashboard/class", authMiddleware, async (c) => {
     student: s,
     sum: studentSummary(await loadStudentData(s)),
   })));
-  // Quietest first: last active ascending puts "never" and "3 weeks ago" at the
-  // top, which is where a teacher's attention should go.
+  // A child who has never played yet has nothing to act on, so those rows sink
+  // to the bottom (by name) instead of burying the class. Among the children who
+  // have played, the quietest comes first — that is where a teacher should look.
   rows.sort((a, b) => {
-    const la = a.sum.lastActive || "";
-    const lb = b.sum.lastActive || "";
+    const la = a.sum.lastActive;
+    const lb = b.sum.lastActive;
+    if (!la && !lb) return a.student.name.localeCompare(b.student.name);
+    if (!la) return 1;
+    if (!lb) return -1;
     return la < lb ? -1 : la > lb ? 1 : a.student.name.localeCompare(b.student.name);
   });
 
@@ -569,6 +654,21 @@ app.get("/dashboard/class", authMiddleware, async (c) => {
                       <a href={`/dashboard/student/${student.id}`}>Detail</a>
                       {" · "}
                       <a href={`/dashboard/student/${student.id}/report`}>Report</a>
+                      {" · "}
+                      <form
+                        method="post"
+                        action={`/dashboard/student/${student.id}/delete`}
+                        style="display: inline; margin: 0;"
+                        onsubmit="return confirm('Remove this child and their practice record from the class list? This cannot be undone.');"
+                      >
+                        <input type="hidden" name="back" value="class" />
+                        <button
+                          type="submit"
+                          style="background: none; border: none; padding: 0; margin: 0; color: #b23b3b; font: inherit; text-decoration: underline; cursor: pointer;"
+                        >
+                          Remove
+                        </button>
+                      </form>
                     </td>
                   </tr>
                 ))}
@@ -890,10 +990,17 @@ app.post("/api/link", async (c) => {
 
   const students = await listStudents(owner.value);
   if (students.length >= MAX_CLASS_STUDENTS) {
-    return c.json({ error: "This class is full" }, 429);
+    return c.json({
+      error: "This class is full — ask your teacher to remove a student first.",
+    }, 429);
+  }
+  const device = callerKey(c);
+  if (joinsUsed(device) >= JOIN_MAX_PER_WINDOW) {
+    return c.json({ error: "Too many joins from this device — try again in a few minutes." }, 429);
   }
   const label = NAME_RE.test(String(name || "").trim()) ? String(name).trim() : "Student";
   const student = await createStudent(owner.value, label, { viaClass: upper });
+  noteJoin(device);
   return c.json({ studentId: student.id, name: student.name, viaClass: true });
 });
 
