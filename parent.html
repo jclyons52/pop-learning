@@ -27,6 +27,59 @@
   .reset:active{ transform:translateY(3px); box-shadow:0 0 0 var(--shadow); }
   .reset:focus-visible{ outline:3px solid #4DABF7; outline-offset:2px; }
 
+  /* ---------- profiles ---------- */
+  .looking{ margin:0 0 12px; font-size:.85rem; font-weight:600; color:var(--ink-soft); }
+  .looking b{ color:var(--ink); }
+  .prof-list{ display:flex; flex-direction:column; gap:10px; }
+  .prof-row{
+    display:flex; align-items:center; gap:8px; background:var(--paper);
+    border-radius:18px; padding:9px 11px; box-shadow:0 2px 0 var(--shadow);
+  }
+  .prof-row.sel{ outline:3px solid #FFD43B; }
+  .prof-pick{
+    flex:1; min-width:0; display:flex; align-items:center; gap:10px; border:none; background:none;
+    cursor:pointer; font-family:var(--font); color:var(--ink); text-align:left; padding:0;
+  }
+  .prof-av{
+    flex:0 0 auto; width:40px; height:40px; border-radius:50%; display:grid; place-items:center;
+    background:#fff; font-size:1.3rem; line-height:1; box-shadow:0 2px 0 var(--shadow);
+  }
+  .prof-text{ min-width:0; display:flex; flex-direction:column; line-height:1.15; }
+  .prof-name{ font-weight:700; font-size:1rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .prof-band{ font-size:.72rem; font-weight:600; color:var(--ink-soft); }
+  .prof-mini{
+    flex:0 0 auto; border:none; cursor:pointer; background:#fff; border-radius:12px; width:38px; height:38px;
+    font-size:1.05rem; font-family:var(--font); box-shadow:0 2px 0 var(--shadow);
+  }
+  .prof-mini:active{ transform:translateY(2px); box-shadow:0 0 0 var(--shadow); }
+  .prof-mini:disabled{ opacity:.35; cursor:default; box-shadow:none; }
+  .prof-new{ margin-top:16px; padding-top:14px; border-top:2px dashed rgba(43,36,64,.14); }
+  .prof-label{
+    display:block; font-size:.72rem; font-weight:700; text-transform:uppercase;
+    letter-spacing:.04em; color:var(--ink-soft); margin-bottom:8px;
+  }
+  .prof-newrow{ display:flex; gap:8px; flex-wrap:wrap; }
+  .prof-newrow input{
+    flex:1 1 150px; min-width:0; font-family:var(--font); font-size:1rem; color:var(--ink);
+    padding:10px 12px; border-radius:14px; border:2px solid rgba(43,36,64,.14); background:#fff;
+  }
+  .prof-newrow select{
+    font-family:var(--font); font-size:.95rem; color:var(--ink);
+    padding:10px 12px; border-radius:14px; border:2px solid rgba(43,36,64,.14); background:#fff;
+  }
+  .av-row{ display:flex; gap:6px; flex-wrap:wrap; margin:10px 0; }
+  .av-btn{
+    border:none; cursor:pointer; width:42px; height:42px; border-radius:14px; background:#fff;
+    font-size:1.25rem; line-height:1; box-shadow:0 2px 0 var(--shadow);
+  }
+  .av-btn.sel{ background:linear-gradient(135deg,#FA5252,#FF922B); outline:3px solid #FFD43B; }
+  .prof-add{
+    border:none; cursor:pointer; font-family:var(--font); font-weight:700; font-size:.95rem; color:#fff;
+    background:var(--pop); border-radius:999px; padding:11px 22px; box-shadow:0 3px 0 #C43B3B;
+  }
+  .prof-add:active{ transform:translateY(3px); box-shadow:0 0 0 #C43B3B; }
+  .prof-msg{ margin:10px 0 0; font-size:.82rem; font-weight:600; color:var(--pop); }
+
 
 </style>
 </head>
@@ -43,6 +96,23 @@
   </header>
 
   <main class="wrap">
+    <section class="panel" id="profilesPanel">
+      <h2>👧 Profiles</h2>
+      <p class="sub">One profile per child. Each keeps their own progress, stickers, streak and daily plan on this device.</p>
+      <p class="looking" id="lookingAt"></p>
+      <div class="prof-list" id="profList"></div>
+      <div class="prof-new">
+        <span class="prof-label">Add a child</span>
+        <div class="prof-newrow">
+          <input id="newProfName" type="text" maxlength="24" placeholder="First name" autocomplete="off" aria-label="New profile name">
+          <select id="newProfBand" aria-label="Where to start"></select>
+        </div>
+        <div class="av-row" id="avRow" role="group" aria-label="Pick an avatar"></div>
+        <button class="prof-add" id="newProfBtn" type="button">➕ Add profile</button>
+        <p class="prof-msg" id="profMsg" hidden></p>
+      </div>
+    </section>
+
     <div id="progress-root"></div>
 
     <!-- daily learning plan -->
@@ -145,6 +215,7 @@
     </div>
   </main>
 
+<script src="shared/profile-core.js"></script>
 <script src="shared/pop.js"></script>
 <script src="shared/data.js"></script>
 <script src="shared/plan-core.js"></script>
@@ -160,7 +231,8 @@
 
   /* ---- 5) reset ---- */
   Pop.$("resetBtn").addEventListener("click", function(){
-    var ok = window.confirm("Clear all progress and start fresh? This can't be undone.");
+    var who = (window.Pop && Pop.profile) ? Pop.profile.current().name : "this child";
+    var ok = window.confirm("Clear all progress for " + who + " and start fresh? This can't be undone.");
     if (!ok) return;
     Pop.progress.reset();
     location.reload();
@@ -171,7 +243,7 @@
   var linkBtn = Pop.$("linkBtn");
   var linkStatus = Pop.$("linkStatus");
   
-  if (localStorage.getItem("pop-student-id")) {
+  if (Pop.profile.read("studentId")) {
     linkInput.style.display = "none";
     linkBtn.style.display = "none";
     linkStatus.textContent = "✅ Device is linked and syncing to Dashboard!";
@@ -197,6 +269,132 @@
       }
     });
   });
+})();
+</script>
+<script>
+(function(){
+  "use strict";
+  /* ---- profiles: add / rename / delete / avatar, and switch who's in view ---- */
+  var P = window.Pop && Pop.profile;
+  var panel = document.getElementById("profilesPanel");
+  if(!P){ if(panel) panel.style.display = "none"; return; }
+  var $ = function(id){ return document.getElementById(id); };
+  var lookingAt = $("lookingAt"), listEl = $("profList"), avRow = $("avRow"),
+      nameIn = $("newProfName"), bandIn = $("newProfBand"), addBtn = $("newProfBtn"), msgEl = $("profMsg");
+  var newAvatar = P.avatars[0];
+
+  function el(tag, cls, text){
+    var n = document.createElement(tag);
+    if(cls) n.className = cls;
+    if(text != null) n.textContent = text;
+    return n;
+  }
+  function say(text){
+    msgEl.textContent = text || "";
+    msgEl.hidden = !text;
+  }
+  function bandLabel(band){
+    var b = P.bands[band] || P.bands[0];
+    return b.label + " · " + b.hint;
+  }
+
+  function renderAvatars(){
+    avRow.innerHTML = "";
+    P.avatars.forEach(function(a){
+      var b = el("button", "av-btn" + (a === newAvatar ? " sel" : ""), a);
+      b.type = "button";
+      b.setAttribute("aria-pressed", a === newAvatar ? "true" : "false");
+      b.setAttribute("aria-label", "Avatar " + a);
+      b.addEventListener("click", function(){ newAvatar = a; renderAvatars(); });
+      avRow.appendChild(b);
+    });
+  }
+  renderAvatars();
+
+  P.bands.forEach(function(b, i){
+    var o = el("option", null, b.label + " — " + b.hint);
+    o.value = String(i);
+    bandIn.appendChild(o);
+  });
+  bandIn.value = "0";
+
+  function render(){
+    var list = P.list(), cur = P.current();
+    lookingAt.innerHTML = "";
+    lookingAt.appendChild(document.createTextNode("Grown-up Corner is looking at "));
+    lookingAt.appendChild(el("b", null, cur.avatar + " " + cur.name));
+
+    listEl.innerHTML = "";
+    list.forEach(function(p){
+      var row = el("div", "prof-row" + (p.id === cur.id ? " sel" : ""));
+
+      var pick = el("button", "prof-pick");
+      pick.type = "button";
+      pick.setAttribute("aria-label", (p.id === cur.id ? "Currently playing: " : "Switch to ") + p.name);
+      pick.appendChild(el("span", "prof-av", p.avatar));
+      var text = el("span", "prof-text");
+      text.appendChild(el("span", "prof-name", p.name));
+      text.appendChild(el("span", "prof-band", bandLabel(p.band) + (p.id === cur.id ? " · playing now" : "")));
+      pick.appendChild(text);
+      pick.addEventListener("click", function(){
+        if(p.id === Pop.profile.current().id) return;
+        Pop.profile.select(p.id);
+        location.reload(); // every panel on this page follows the selected child
+      });
+      row.appendChild(pick);
+
+      var av = el("button", "prof-mini", "🎨");
+      av.type = "button"; av.title = "Change avatar";
+      av.setAttribute("aria-label", "Change avatar for " + p.name);
+      av.addEventListener("click", function(){
+        var i = P.avatars.indexOf(p.avatar);
+        P.update(p.id, { avatar: P.avatars[(i + 1) % P.avatars.length] });
+        render();
+      });
+      row.appendChild(av);
+
+      var rn = el("button", "prof-mini", "✏️");
+      rn.type = "button"; rn.title = "Rename";
+      rn.setAttribute("aria-label", "Rename " + p.name);
+      rn.addEventListener("click", function(){
+        var n = window.prompt("Name for " + p.name, p.name);
+        if(n == null) return;
+        if(!n.trim()){ say("Please give the profile a name."); return; }
+        P.rename(p.id, n);
+        location.reload();
+      });
+      row.appendChild(rn);
+
+      var del = el("button", "prof-mini", "🗑");
+      del.type = "button"; del.title = "Delete this profile";
+      del.setAttribute("aria-label", "Delete " + p.name);
+      del.disabled = list.length < 2; // never leave the device without a profile
+      del.addEventListener("click", function(){
+        if(P.list().length < 2) return;
+        var ok = window.confirm(
+          "Delete " + p.name + "? Their progress, stickers, streak and plan on this device " +
+          "will be erased. This can't be undone."
+        );
+        if(!ok) return;
+        P.remove(p.id);
+        location.reload();
+      });
+      row.appendChild(del);
+
+      listEl.appendChild(row);
+    });
+  }
+  render();
+
+  addBtn.addEventListener("click", function(){
+    var name = nameIn.value.trim();
+    if(!name){ say("Give the new profile a name."); nameIn.focus(); return; }
+    var p = P.create(name, newAvatar, Number(bandIn.value));
+    if(!p){ say("Couldn't add that profile — try another name."); return; }
+    Pop.profile.select(p.id); // the child who was just added is the one in view
+    location.reload();
+  });
+  nameIn.addEventListener("keydown", function(e){ if(e.key === "Enter") addBtn.click(); });
 })();
 </script>
 <script>

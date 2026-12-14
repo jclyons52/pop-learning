@@ -9,9 +9,13 @@ declare global {
     Pop?: any;
     // deno-lint-ignore no-explicit-any
     PopPlanCore?: any;
+    // deno-lint-ignore no-explicit-any
+    PopProfileCore?: any;
   }
   // deno-lint-ignore no-var no-explicit-any
   var Pop: any;
   // deno-lint-ignore no-var no-explicit-any
   var PopPlanCore: any;
+  // deno-lint-ignore no-var no-explicit-any
+  var PopProfileCore: any;
 }

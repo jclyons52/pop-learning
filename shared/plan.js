@@ -17,27 +17,46 @@
     var d = new Date();
     return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
   }
-  function load(key, def) {
+  /* Per-learner data lives under pop.<id>.<part>; Pop.profile owns that mapping
+     (and the pre-profile key fallback for one release). The LEGACY map is only
+     used if this file is ever loaded without pop.js. */
+  var LEGACY = {
+    activity: "pop-activity",
+    overrides: "pop-stage",
+    streak: "pop-streak",
+    plan: "pop-plan",
+  };
+  function raw(part) {
+    if (Pop.profile && Pop.profile.read) return Pop.profile.read(part);
     try {
-      return JSON.parse(localStorage.getItem(key) || "null") || def;
+      return localStorage.getItem(LEGACY[part]);
+    } catch (e) {
+      return null;
+    }
+  }
+  function put(part, val) {
+    var str = JSON.stringify(val);
+    if (Pop.profile && Pop.profile.write) return Pop.profile.write(part, str);
+    try {
+      localStorage.setItem(LEGACY[part], str);
+    } catch (e) {}
+  }
+  function load(part, def) {
+    try {
+      return JSON.parse(raw(part) || "null") || def;
     } catch (e) {
       return def;
     }
-  }
-  function save(key, val) {
-    try {
-      localStorage.setItem(key, JSON.stringify(val));
-    } catch (e) {}
   }
 
   function progress() {
     return (Pop.progress && Pop.progress.all()) || {};
   }
   function activity() {
-    return load("pop-activity", {});
+    return load("activity", {});
   }
   function overrides() {
-    return load("pop-stage", {});
+    return load("overrides", {});
   }
 
   function state() {
@@ -45,10 +64,10 @@
   }
 
   function rawPlan() {
-    var p = load("pop-plan", null);
+    var p = load("plan", null);
     if (!p || p.date !== today() || !p.steps || !p.steps.length) {
       p = Core.buildPlan(state());
-      save("pop-plan", p);
+      put("plan", p);
     }
     return p;
   }
@@ -67,15 +86,15 @@
     return Core.isDone(activity(), slug, today());
   }
   function streak() {
-    return Core.streakValue(load("pop-streak", null), today());
+    return Core.streakValue(load("streak", null), today());
   }
 
   function checkComplete() {
     var c = completion(), t = today();
     if (c.total > 0 && c.done >= c.total) {
-      var res = Core.bumpStreak(load("pop-streak", null), t);
+      var res = Core.bumpStreak(load("streak", null), t);
       if (res.bumped) {
-        save("pop-streak", res.state);
+        put("streak", res.state);
         return { justCompleted: true, streak: res.state.count };
       }
       return { justCompleted: false, streak: res.state.count, alreadyDone: true };
@@ -94,8 +113,8 @@
     var o = overrides();
     if (idxOrNull == null) delete o[track];
     else o[track] = idxOrNull;
-    save("pop-stage", o);
-    save("pop-plan", {}); // force a fresh plan next read
+    put("overrides", o);
+    put("plan", {}); // force a fresh plan next read
   }
 
   Pop.plan = {

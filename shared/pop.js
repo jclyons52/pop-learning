@@ -53,6 +53,173 @@
     return COLORS[((i % COLORS.length) + COLORS.length) % COLORS.length];
   }
 
+  /* ---------- profiles: one learner per profile on a shared device ----------
+     Everything that belongs to a learner is stored under pop.<id>.<part>
+     (see shared/profile-core.js); app-wide settings keep their own keys.
+     Pop.profile decides which learner every game records under. */
+  var ProfileCore = /** @type {any} */ (global.PopProfileCore);
+  if (!ProfileCore) {
+    throw new Error("Pop Learning: shared/profile-core.js must load before shared/pop.js");
+  }
+  var PROFILES_KEY = "pop-profiles"; // the device's list of learners
+  var CURRENT_KEY = "pop-profile"; // which of them is playing right now
+  var ADOPTED_KEY = "pop-profile-adopted"; // profile that took over the old single-learner data
+
+  function lsGet(k) {
+    try {
+      return localStorage.getItem(k);
+    } catch (e) {
+      return null;
+    }
+  }
+  function lsSet(k, v) {
+    try {
+      localStorage.setItem(k, v);
+    } catch (e) {}
+  }
+  function lsDel(k) {
+    try {
+      localStorage.removeItem(k);
+    } catch (e) {}
+  }
+  /** @param {any[]} list @param {string|null} id */
+  function findProfile(list, id) {
+    for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+    return null;
+  }
+
+  /* First run: adopt whatever the single-learner version left on this device
+     into profile p1. The old keys stay readable as a fallback for one release
+     (see readPart), so a half-migrated device still shows the right progress. */
+  function bootstrapProfiles() {
+    var list = ProfileCore.parseList(lsGet(PROFILES_KEY));
+    if (list.length) {
+      if (!findProfile(list, lsGet(CURRENT_KEY))) lsSet(CURRENT_KEY, list[0].id);
+      return list;
+    }
+    var legacy = { name: lsGet(ProfileCore.NAME_KEY) || "" };
+    ProfileCore.PARTS.forEach(function (part) {
+      var k = ProfileCore.legacyKey(part);
+      var v = k ? lsGet(k) : null;
+      if (v != null && v !== "") legacy[part] = v;
+    });
+    var res = ProfileCore.bootstrap([], legacy);
+    lsSet(PROFILES_KEY, JSON.stringify([res.profile]));
+    lsSet(CURRENT_KEY, res.profile.id);
+    lsSet(ADOPTED_KEY, res.profile.id);
+    res.writes.forEach(function (w) {
+      if (lsGet(w.key) == null) lsSet(w.key, w.value);
+    });
+    return [res.profile];
+  }
+  bootstrapProfiles();
+
+  function currentProfile() {
+    var list = bootstrapProfiles();
+    var p = findProfile(list, lsGet(CURRENT_KEY)) || list[0];
+    if (lsGet(CURRENT_KEY) !== p.id) lsSet(CURRENT_KEY, p.id);
+    return p;
+  }
+  /** Read one part of the current learner's data. The pre-profile keys are still
+      read as a fallback for one release, but only by the profile that adopted
+      them — a child added later must never inherit them. @param {string} part */
+  function readPart(part) {
+    var id = currentProfile().id;
+    var v = lsGet(ProfileCore.profileKey(id, part));
+    if (v != null) return v;
+    if (!ProfileCore.canReadLegacy(lsGet(ADOPTED_KEY), id)) return null;
+    var legacy = ProfileCore.legacyKey(part);
+    return legacy ? lsGet(legacy) : null;
+  }
+  /** @param {string} part @param {string} value */
+  function writePart(part, value) {
+    lsSet(ProfileCore.profileKey(currentProfile().id, part), value);
+  }
+  /** @param {string} part */
+  function dropPart(part) {
+    lsDel(ProfileCore.profileKey(currentProfile().id, part));
+  }
+
+  var profileApi = {
+    parts: ProfileCore.PARTS,
+    avatars: ProfileCore.AVATARS,
+    bands: ProfileCore.BANDS,
+    list: function () {
+      return bootstrapProfiles();
+    },
+    current: currentProfile,
+    select: function (id) {
+      var p = findProfile(bootstrapProfiles(), id);
+      if (!p) return null;
+      lsSet(CURRENT_KEY, p.id);
+      applySavedVoice(); // each child can have their own voice
+      return p;
+    },
+    create: function (name, avatar, band) {
+      var list = bootstrapProfiles();
+      var p = ProfileCore.newProfile(ProfileCore.nextId(list), name, avatar, band);
+      list.push(p);
+      lsSet(PROFILES_KEY, JSON.stringify(list));
+      var start = ProfileCore.startOverrides(p);
+      if (start) lsSet(ProfileCore.profileKey(p.id, "overrides"), JSON.stringify(start));
+      return p;
+    },
+    rename: function (id, name) {
+      return profileApi.update(id, { name: name });
+    },
+    update: function (id, patch) {
+      var list = bootstrapProfiles();
+      var p = findProfile(list, id);
+      if (!p) return null;
+      var next = { id: p.id, name: p.name, avatar: p.avatar, band: p.band };
+      if (patch && patch.name != null) {
+        var name = ProfileCore.cleanName(patch.name);
+        if (name) next.name = name;
+      }
+      if (patch && patch.avatar != null) next.avatar = ProfileCore.cleanAvatar(patch.avatar);
+      if (patch && patch.band != null) next.band = ProfileCore.cleanBand(patch.band);
+      lsSet(
+        PROFILES_KEY,
+        JSON.stringify(
+          list.map(function (x) {
+            return x.id === id ? next : x;
+          }),
+        ),
+      );
+      return next;
+    },
+    /** Remove a learner and every key they own. Refuses to delete the last one. */
+    remove: function (id) {
+      var list = bootstrapProfiles();
+      if (list.length < 2 || !findProfile(list, id)) return null;
+      var rest = list.filter(function (x) {
+        return x.id !== id;
+      });
+      lsSet(PROFILES_KEY, JSON.stringify(rest));
+      ProfileCore.PARTS.forEach(function (part) {
+        lsDel(ProfileCore.profileKey(id, part));
+      });
+      // Deleting the child who adopted the pre-profile data takes that data too,
+      // so a later child can never inherit it.
+      if (lsGet(ADOPTED_KEY) === id) {
+        ProfileCore.PARTS.forEach(function (part) {
+          var legacy = ProfileCore.legacyKey(part);
+          if (legacy) lsDel(legacy);
+        });
+        lsDel(ADOPTED_KEY);
+        lsDel(ProfileCore.NAME_KEY);
+      }
+      if (lsGet(CURRENT_KEY) === id) {
+        lsSet(CURRENT_KEY, rest[0].id);
+        applySavedVoice();
+      }
+      return rest[0];
+    },
+    read: readPart,
+    write: writePart,
+    drop: dropPart,
+  };
+
   /* ---------- sound state (shared across apps) ---------- */
   var soundOn = true;
   try {
@@ -70,18 +237,18 @@
   }
 
   /* ---------- progress store (per-game, per-item mastery) ----------
-     Lightweight localStorage record so a future parent view can show
-     exactly which letters/words/sounds are sticking. Best-effort. */
+     Lightweight localStorage record so the Grown-up Corner can show exactly
+     which letters/words/sounds are sticking. Stored per profile. Best-effort. */
   function loadProgress() {
     try {
-      return JSON.parse(localStorage.getItem("pop-progress") || "{}");
+      return JSON.parse(readPart("progress") || "{}");
     } catch (e) {
       return {};
     }
   }
   function syncProgress(p) {
     if (!navigator.onLine) return;
-    var studentId = localStorage.getItem("pop-student-id");
+    var studentId = readPart("studentId");
     if (!studentId) return; // Only sync if linked to a dashboard!
 
     fetch("/api/progress", {
@@ -115,7 +282,7 @@
         return res.json();
       })
       .then(function (data) {
-        localStorage.setItem("pop-student-id", data.studentId);
+        writePart("studentId", data.studentId);
         syncProgress(loadProgress()); // Sync existing progress immediately
         if (callback) callback(null, data);
       })
@@ -132,7 +299,7 @@
       e.seen++;
       if (correct) e.right++;
       p[game][key] = e;
-      localStorage.setItem("pop-progress", JSON.stringify(p));
+      writePart("progress", JSON.stringify(p));
       syncProgress(p);
     } catch (e) {}
   }
@@ -143,9 +310,7 @@
     return n;
   }
   function resetProgress() {
-    try {
-      localStorage.removeItem("pop-progress");
-    } catch (e) {}
+    dropPart("progress");
   }
 
   /* ---------- rewards: a sticker for every few correct answers ---------- */
@@ -185,10 +350,13 @@
 
   /* ---------- speech & voice selection ---------- */
   var voice = null;
-  var savedVoiceName = null;
-  try {
-    savedVoiceName = localStorage.getItem("pop-voice");
-  } catch (e) {}
+  var savedVoiceName = readPart("voice"); // each child can keep their own voice
+
+  // Re-read the saved voice after a profile switch.
+  function applySavedVoice() {
+    savedVoiceName = readPart("voice");
+    pickVoice();
+  }
 
   // Apple "novelty" voices we never want to default to.
   var SILLY =
@@ -238,9 +406,7 @@
   }
   function setVoiceName(name) {
     savedVoiceName = name;
-    try {
-      localStorage.setItem("pop-voice", name);
-    } catch (e) {}
+    writePart("voice", name);
     pickVoice();
   }
   function currentVoiceName() {
@@ -510,7 +676,15 @@
   else injectVoiceButton();
 
   /* ---------- daily-plan activity tracking ----------
-     On a game page, count interactions today so the plan can tick it off. */
+     On a game page, count interactions today so the plan can tick it off.
+     Recorded against the current profile. */
+  function loadActivity() {
+    try {
+      return JSON.parse(readPart("activity") || "{}");
+    } catch (e) {
+      return {};
+    }
+  }
   (function trackActivity() {
     var m = location.pathname.match(/\/apps\/([^\/]+?)\.html$/i);
     if (!m) return;
@@ -525,7 +699,7 @@
     function bump() {
       try {
         var t = today();
-        var a = JSON.parse(localStorage.getItem("pop-activity") || "{}");
+        var a = loadActivity();
         a[t] = a[t] || {};
         if ((a[t][slug] || 0) >= 12) return; // enough for today; stop writing
         a[t][slug] = (a[t][slug] || 0) + 1;
@@ -534,7 +708,7 @@
           var oldest = keys.shift();
           if (oldest) delete a[oldest];
         }
-        localStorage.setItem("pop-activity", JSON.stringify(a));
+        writePart("activity", JSON.stringify(a));
       } catch (e) {}
     }
     bump(); // opening counts as a touch
@@ -559,12 +733,16 @@
     openVoiceModal: openVoiceModal,
     setSound: setSound,
     getSound: getSound,
+    profile: profileApi,
     progress: {
       all: loadProgress,
       record: recordProgress,
       totalCorrect: totalCorrect,
       reset: resetProgress,
       linkDevice: linkDevice,
+    },
+    activity: {
+      all: loadActivity,
     },
     stickers: {
       earned: stickersEarned,

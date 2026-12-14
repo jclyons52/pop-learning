@@ -79,6 +79,30 @@
   .plan-status{ font-size:.85rem; font-weight:600; color:var(--ink-soft); }
   .plan-status.done{ color:#2B8A3E; }
 
+  /* ---------- who's playing ---------- */
+  .who{ width:min(96vw, 960px); margin:clamp(14px,3vh,24px) auto 0; padding:0 18px; }
+  .who-card{
+    background:#fff; border-radius:26px; padding:14px 16px 16px;
+    box-shadow:0 6px 0 var(--shadow), 0 16px 30px rgba(43,36,64,.12);
+  }
+  .who-card[hidden], .who[hidden]{ display:none; }
+  .who-title{ margin:0 0 10px; font-size:clamp(1rem,4.4vw,1.2rem); font-weight:700; display:flex; align-items:center; gap:8px; }
+  .who-row{ display:flex; gap:10px; flex-wrap:wrap; }
+  .who-chip{
+    display:flex; align-items:center; gap:9px; border:none; cursor:pointer;
+    font-family:var(--font); font-weight:700; font-size:1rem; color:var(--ink);
+    background:var(--paper); border-radius:999px; padding:7px 16px 7px 8px;
+    box-shadow:0 3px 0 var(--shadow); transition:transform .08s ease, box-shadow .08s ease;
+  }
+  .who-chip:active{ transform:translateY(3px); box-shadow:0 0 0 var(--shadow); }
+  .who-chip:focus-visible{ outline:3px solid #4DABF7; outline-offset:2px; }
+  .who-chip .who-av{
+    width:38px; height:38px; border-radius:50%; display:grid; place-items:center;
+    font-size:1.3rem; line-height:1; background:#fff; box-shadow:0 2px 0 var(--shadow);
+  }
+  .who-chip.sel{ background:linear-gradient(135deg,#FA5252,#FF922B); color:#fff; }
+  .who-chip.sel .who-av{ box-shadow:0 2px 0 rgba(0,0,0,.18); }
+
   .footer{ text-align:center; padding:clamp(20px,5vh,40px) 18px calc(22px + env(safe-area-inset-bottom)); color:var(--ink-soft); }
   .footer-actions{ display:flex; justify-content:center; gap:10px; flex-wrap:wrap; margin-bottom:14px; }
   .pill{
@@ -161,6 +185,13 @@
     <p>Tap, listen, learn — little games for early readers 🦉</p>
   </header>
 
+  <section class="who" id="whoWrap" hidden aria-label="Who's playing">
+    <div class="who-card">
+      <h2 class="who-title">👋 Who's playing?</h2>
+      <div class="who-row" id="whoRow"></div>
+    </div>
+  </section>
+
   <section class="plan" id="planWrap" hidden>
     <div class="plan-card">
       <div class="plan-head">
@@ -187,6 +218,7 @@
     <p class="credit">Works offline · no ads · no sign-up. Made with ❤️ for little learners.</p>
   </footer>
 
+<script src="shared/profile-core.js"></script>
 <script src="shared/pop.js"></script>
 <script src="shared/qrcode.js"></script>
 <script src="shared/share.js"></script>
@@ -219,8 +251,8 @@
     });
   })();
 
-  /* ----- Today's Plan ----- */
-  (function renderPlan(){
+  /* ----- Today's Plan (re-rendered when the player changes) ----- */
+  function renderPlan(){
     if(!Pop.plan) return;
     var wrap = Pop.$("planWrap"), stepsEl = Pop.$("planSteps"),
         dotsEl = Pop.$("planDots"), statusEl = Pop.$("planStatus"), streakEl = Pop.$("streak");
@@ -251,12 +283,47 @@
       if(res.justCompleted) setTimeout(function(){ Pop.sparkle(Pop.$("planWrap")); }, 200);
     } else {
       statusEl.textContent = comp.done + " of " + comp.total + " done";
+      statusEl.classList.remove("done");
     }
 
     var st = res.streak || Pop.plan.streak();
-    if(st > 0){ streakEl.textContent = "🔥 " + st + (st===1 ? " day" : " day streak"); streakEl.hidden = false; }
+    if(st > 0){
+      streakEl.textContent = "🔥 " + st + (st===1 ? " day" : " day streak");
+      streakEl.hidden = false;
+    } else {
+      streakEl.hidden = true;
+    }
     wrap.hidden = false;
-  })();
+  }
+
+  /* ----- Who's playing? (only on a device with more than one profile) ----- */
+  function renderWho(){
+    var wrap = Pop.$("whoWrap"), row = Pop.$("whoRow");
+    var list = Pop.profile ? Pop.profile.list() : [];
+    row.innerHTML = "";
+    if(list.length < 2){ wrap.hidden = true; return; }
+    var cur = Pop.profile.current();
+    list.forEach(function(p){
+      var chip = Pop.el("button", {
+        "class": "who-chip" + (p.id === cur.id ? " sel" : ""),
+        type: "button",
+        "aria-pressed": p.id === cur.id ? "true" : "false"
+      });
+      chip.appendChild(Pop.el("span", { "class": "who-av", text: p.avatar }));
+      chip.appendChild(Pop.el("span", { "class": "who-name", text: p.name }));
+      chip.addEventListener("click", function(){
+        if(p.id === Pop.profile.current().id) return;
+        Pop.profile.select(p.id);
+        renderWho();
+        renderPlan();
+      });
+      row.appendChild(chip);
+    });
+    wrap.hidden = false;
+  }
+
+  renderWho();
+  renderPlan();
 
   var CATEGORIES = [
     { title:"First Words & Discovery", icon:"🌱", items:[

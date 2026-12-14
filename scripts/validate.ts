@@ -83,6 +83,7 @@ slugsOnDisk.forEach((slug) => {
   "parent.html",
   "manifest.webmanifest",
   "shared/pop.css",
+  "shared/profile-core.js",
   "shared/pop.js",
   "shared/qrcode.js",
   "shared/share.js",
