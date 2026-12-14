@@ -65,3 +65,18 @@ export function scriptSrcs(rel: string) {
   const html = fs.readFileSync(path.join(ROOT, rel), "utf8");
   return [...html.matchAll(/<script[^>]*\bsrc="([^"]+)"/g)].map((m) => m[1]);
 }
+
+/** The home screen's category sets, one per hub look (HUB_CRAYON, HUB_STUDIO).
+    Every `href:"apps/<slug>.html"` inside a set is a tile someone can tap —
+    which is what makes a game reachable without the daily plan. */
+export function hubSets(): { name: string; slugs: string[] }[] {
+  const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
+  const starts = [...html.matchAll(/var (HUB_[A-Z]+) = \{/g)];
+  return starts.map((m, i) => {
+    const from = m.index || 0;
+    const to = i + 1 < starts.length ? starts[i + 1].index || html.length : html.length;
+    const block = html.slice(from, to);
+    const slugs = [...block.matchAll(/href:\s*"apps\/([a-z0-9-]+)\.html"/g)].map((x) => x[1]);
+    return { name: m[1], slugs: [...new Set(slugs)] };
+  });
+}

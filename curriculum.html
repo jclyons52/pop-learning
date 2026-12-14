@@ -1,0 +1,904 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Curriculum map · Pop Learning</title>
+<meta name="description" content="What Pop Learning teaches, in what order, for each age band — stages, games, the skill each targets and the rule for mastery." />
+<style>
+  :root{
+    --paper:#fff8ee; --ink:#2b2440; --ink-soft:#5d5672; --pop:#fa5252; --rule:#e6d9c2;
+    --read:#2f6fed; --num:#1c8b4a;
+    --font:"Fredoka",ui-rounded,"SF Pro Rounded","Segoe UI Rounded","Nunito",system-ui,sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--font);line-height:1.4}
+  .wrap{max-width:1080px;margin:0 auto;padding:26px 20px 60px}
+  a{color:var(--ink)}
+  .top{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:10px}
+  .top a{text-decoration:none;font-weight:700;background:#fff;border-radius:999px;padding:9px 16px;
+    box-shadow:0 2px 0 rgba(43,36,64,.16)}
+  h1{font-size:clamp(1.6rem,4vw,2.2rem);margin:6px 0 4px}
+  .lede{margin:0 0 12px;color:var(--ink-soft);max-width:70ch;font-weight:500}
+  .promise{display:flex;gap:10px;flex-wrap:wrap;list-style:none;padding:0;margin:0 0 22px;font-weight:700;font-size:.9rem}
+  .promise li{background:#fff3bf;border-radius:999px;padding:6px 14px}
+  .band{background:#fffdf8;border-radius:22px;padding:18px 20px 22px;margin:0 0 26px;
+    box-shadow:0 4px 0 rgba(43,36,64,.1)}
+  .band-head h2{margin:0;font-size:clamp(1.15rem,2.6vw,1.5rem)}
+  .band-head .ages{font-size:.8rem;font-weight:600;color:var(--ink-soft);margin-left:8px}
+  .band-sub{margin:6px 0 16px;color:var(--ink-soft);font-size:.9rem;font-weight:500;max-width:78ch}
+  .tracks{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:22px}
+  .track h3{margin:0 0 10px;font-size:1rem;letter-spacing:.02em}
+  .track[data-track="reading"] h3{color:var(--read)}
+  .track[data-track="numbers"] h3{color:var(--num)}
+  .stages{list-style:none;margin:0;padding:0;counter-reset:stage}
+  .stage{margin:0 0 14px;padding-left:12px;border-left:3px solid var(--rule)}
+  .stage h4{margin:0 0 8px;font-size:.95rem}
+  .stage .num{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;
+    background:var(--ink);color:#fff;font-size:.72rem;margin-right:4px}
+  .games{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:7px}
+  .game{background:var(--paper);border-radius:12px;padding:8px 11px;display:flex;flex-direction:column}
+  .gname{font-weight:700;text-decoration:none;font-size:.92rem}
+  .skill{font-size:.82rem;color:var(--ink-soft);font-weight:500}
+  .rule{font-size:.74rem;color:var(--ink-soft);font-weight:600;margin-top:2px}
+  .foot{margin-top:26px;color:var(--ink-soft);font-size:.82rem;font-weight:500}
+  .foot code{background:#fff;border-radius:6px;padding:1px 5px}
+  @media print{
+    @page{size:A4 portrait;margin:10mm}
+    body{background:#fff;line-height:1.25}
+    .wrap{max-width:none;padding:0}
+    .top,.promise,.foot{display:none}
+    h1{font-size:15pt;margin:0 0 2pt}
+    .lede{font-size:8.5pt;margin:0 0 6pt}
+    .band{box-shadow:none;border:1px solid #ddd;border-radius:0;padding:0;margin:0;
+      break-after:page;page-break-after:always}
+    .band:last-of-type{break-after:auto;page-break-after:auto}
+    .band-head h2{font-size:12pt}
+    .band-sub{font-size:7.5pt;margin:2pt 0 6pt;line-height:1.3}
+    .tracks{gap:10pt;grid-template-columns:1fr 1fr}
+    .track h3{font-size:9pt;margin:0 0 3pt}
+    .stages{margin:0}
+    .stage{margin:0 0 5pt;padding-left:7pt;border-left:2px solid var(--rule)}
+    .stage h4{font-size:8pt;margin:0 0 2pt}
+    .stage .num{width:13px;height:13px;font-size:6pt}
+    .games{gap:2pt}
+    .game{padding:0;background:none;break-inside:avoid}
+    .gname{font-size:8pt;line-height:1.2}
+    .skill{font-size:7pt;line-height:1.2}
+    .rule{font-size:6.5pt;line-height:1.2;margin-top:0}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <a href="index.html">🏠 Back to the games</a>
+    <a href="parent.html">Grown-up Corner</a>
+  </div>
+  <h1>Curriculum map</h1>
+  <p class="lede">
+    One plan engine, five levels. Each age band is a complete curriculum: a reading ladder and a
+    numbers ladder, in teaching order. Every game below teaches one skill and is mastered before the
+    next stage opens. 34 games in all.
+  </p>
+  <ul class="promise">
+    <li>Free</li><li>Works offline</li><li>No ads</li><li>No sign-up to play</li>
+  </ul>
+<section class="band" id="band-pre">
+  <header class="band-head">
+    <h2>Pre-reader <span class="ages">ages 3-4</span></h2>
+    <p class="band-sub">A session is 3 games — about 8 minutes. Stages unlock in order; the next one opens when every game in this one is mastered.</p>
+  </header>
+  <div class="tracks">
+      <div class="track" data-track="reading">
+        <h3>📖 Reading</h3>
+        <ol class="stages">
+        <li class="stage">
+          <h4><span class="num">1</span> Naming &amp; Colours</h4>
+          <ul class="games">
+          <li class="game">
+            <a class="gname" href="apps/animal-pop.html">Animal Pop</a>
+            <span class="skill">Vocabulary: naming animals from pictures</span>
+            <span class="rule">Mastery: played once</span>
+          </li>
+          <li class="game">
+            <a class="gname" href="apps/color-pop.html">Color Splat</a>
+            <span class="skill">Vocabulary: colour names, heard and shown</span>
+            <span class="rule">Mastery: played once</span>
+          </li>
+          <li class="game">
+            <a class="gname" href="apps/alphabet-pop.html">Alphabet Pop</a>
+            <span class="skill">Letter names and sounds, A to Z</span>
+            <span class="rule">Mastery: played once</span>
+          </li>
+          </ul>
+        </li>
+        <li class="stage">
+          <h4><span class="num">2</span> Letters &amp; Sounds</h4>
+          <ul class="games">
+          <li class="game">
+            <a class="gname" href="apps/where-is-it.html">Where Is It?</a>
+            <span class="skill">Vocabulary: choosing the picture that matches a word</span>
+            <span class="rule">Mastery: 10 attempts at 75% or better</span>
+          </li>
+          <li class="game">
+            <a class="gname" href="apps/letter-trace.html">Letter Trace</a>
+            <span class="skill">Letter formation, traced by finger or stylus</span>
+            <span class="rule">Mastery: played once</span>
+          </li>
+          <li class="game">
+            <a class="gname" href="apps/sound-match.html">Sound Match</a>
+            <span class="skill">Hearing a sound and finding its letter</span>
+            <span class="rule">Mastery: 10 attempts at 75% or better</span>
+          </li>
+          </ul>
+        </li>
+        <li class="stage">
+          <h4><span class="num">3</span> First Sounds</h4>
+          <ul class="games">
+          <li class="game">
+            <a class="gname" href="apps/first-sounds.html">First Sounds</a>
+            <span class="skill">Phonemic awareness: the first sound in a word</span>
+            <span class="rule">Mastery: 10 attempts at 75% or better</span>
+          </li>
+          <li class="game">
+            <a class="gname" href="apps/sound-it-out.html">Sound It Out</a>
+            <span class="skill">Blending sounds into a word</span>
+            <span class="rule">Mastery: played once</span>
+          </li>
+          </ul>
+        </li>
+        </ol>
+      </div>
+      <div class="track" data-track="numbers">
+        <h3>🔢 Numbers</h3>
+        <ol class="stages">
+        <li class="stage">
+          <h4><span class="num">1</span> Counting</h4>
+          <ul class="games">
+          <li class="game">
+            <a class="gname" href="apps/counting-pop.html">Counting Pop</a>
+            <span class="skill">Counting objects 1 to 20</span>
+            <span class="rule">Mastery: played once</span>
+          </li>
+          <li class="game">
+            <a class="gname" href="apps/quick-count.html">Quick Count</a>
+            <span class="skill">Subitising: how many without counting</span>
+            <span class="rule">Mastery: 10 attempts at 75% or better</span>
+          </li>
+          </ul>
+        </li>
+        <li class="stage">
+          <h4><span class="num">2</span> Shapes</h4>
+          <ul class="games">
+          <li class="game">
+            <a class="gname" href="apps/shapes.html">Shape Pop</a>
+            <span class="skill">Shape recognition: circle, square, triangle, rectangle, star, heart</span>
+            <span class="rule">Mastery: 10 attempts at 75% or better</span>
+          </li>
+          </ul>
+        </li>
+        </ol>
+      </div>
+  </div>
+</section>
+<section class="band" id="band-found">
+  <header class="band-head">
+    <h2>Foundation <span class="ages">ages 5-6</span></h2>
+    <p class="band-sub">A session is 4 games — about 10 minutes. Stages unlock in order; the next one opens when every game in this one is mastered.</p>
+  </header>
+  <div class="tracks">
+      <div class="track" data-track="reading">
+        <h3>📖 Reading</h3>
+        <ol class="stages">
+        <li class="stage">
+          <h4><span class="num">1</span> Sounds &amp; Letters</h4>
+          <ul class="games">
+          <li class="game">
+            <a class="gname" href="apps/alphabet-pop.html">Alphabet Pop</a>
+            <span class="skill">Letter names and sounds, A to Z</span>
+            <span class="rule">Mastery: played once</span>
+          </li>
+          <li class="game">
+            <a class="gname" href="apps/sound-match.html">Sound Match</a>
+            <span class="skill">Hearing a sound and finding its letter</span>
+            <span class="rule">Mastery: 10 attempts at 75% or better</span>
+          </li>
+          <li class="game">
+            <a class="gname" href="apps/first-sounds.html">First Sounds</a>
+            <span class="skill">Phonemic awareness: the first sound in a word</span>
+            <span class="rule">Mastery: 10 attempts at 75% or better</span>
+          </li>
+          <li class="game">
+            <a class="gname" href="apps/letter-trace.html">Letter Trace</a>
+            <span class="skill">Letter formation, traced by finger or stylus</span>
+            <span class="rule">Mastery: played once</span>
+          </li>
+          </ul>
+        </li>
+        <li class="stage">
+          <h4><span class="num">2</span> Blending Words</h4>
+          <ul class="games">
+          <li class="game">
+            <a class="gname" href="apps/sound-it-out.html">Sound It Out</a>
+            <span class="skill">Blending sounds into a word</span>
+            <span class="rule">Mastery: played once</span>
+          </li>
+          <li class="game">
+            <a class="gname" href="apps/spell-it.html">Spell It</a>
+            <span class="skill">Encoding: building a word from the sounds you hear</span>
+            <span class="rule">Mastery: 10 attempts at 75% or better</span>
+          </li>
+          <li class="game">
+            <a class="gname" href="apps/word-families.html">Word Families</a>
+            <span class="skill">Onset and rime: swapping the first sound</span>
+            <span class="rule">Mastery: played once</span>
+          </li>
+          <li class="game">
+            <a class="gname" href="apps/rhyme-time.html">Rhyme Time</a>
+            <span class="skill">Rhyme: hearing which words end the same way</span>
+            <span class="rule">Mastery: 10 attempts at 75% or better</span>
+          </li>
+          </ul>
+        </li>
+        <li class="stage">
+          <h4><span class="num">3</span> First Reading</h4>
+          <ul class="games">
+          <li class="game">
+            <a class="gname" href="apps/sentence-pop.html">Sentence Pop</a>
+            <span class="skill">Reading connected text, word by word</span>
+            <span class="rule">Mastery: played once</span>
+          </li>
+          <li class="game">
+            <a class="gname" href="apps/sight-words.html">Sight Words</a>
+            <span class="skill">High-frequency words read at sight</span>
+            <span class="rule">Mastery: played once</span>
+          </li>
+          </ul>
+        </li>
+        <li class="stage">
+          <h4><span class="num">4</span> Letter Patterns</h4>
+          <ul class="games">
+          <li class="game">
+            <a class="gname" href="apps/digraphs.html">Digraphs</a>
+            <span class="skill">Two letters, one sound: sh, ch, th, ck, ng, qu</span>
+            <span class="rule">Mastery: played once</span>
+          </li>
+          <li class="game">
+            <a class="gname" href="apps/blends.html">Blends</a>
+            <span class="skill">Adjacent consonants: bl, cl, st, tr, fr</span>
+            <span class="rule">Mastery: played once</span>
+          </li>
+          <li class="game">
+            <a class="gname" href="apps/magic-e.html">Magic e</a>
+            <span class="skill">Silent e: short vowel to long vowel (cap to cape)</span>
+            <span class="rule">Mastery: played once</span>
+          </li>
+          <li class="game">
+            <a class="gname" href="apps/vowel-teams.html">Vowel Teams</a>
+            <span class="skill">Two vowels, one sound: ai, ee, ea, oa, oo, igh</span>
+            <span class="rule">Mastery: played once</span>
+          </li>
+          </ul>
+        </li>
+        <li class="stage">
+          <h4><span class="num">5</span> Reading &amp; Fluency</h4>
+          <ul class="games">
+          <li class="game">
+            <a class="gname" href="apps/story-pop.html">Story Pop</a>
+            <span class="skill">Comprehension: literal, inference and main-idea questions</span>
+            <span class="rule">Mastery: 10 attempts at 75% or better</span>
+          </li>
+          <li class="game">
+            <a class="gname" href="apps/speed-words.html">Speed Words</a>
+            <span class="skill">Fluency: how many words in a minute</span>
+            <span class="rule">Mastery: 10 attempts at 75% or better</span>
+          </li>
+          <li class="game">
+            <a class="gname" href="apps/phonics-check.html">Phonics Check</a>
+            <span class="skill">Decoding real and made-up words (screening-check style)</span>
+            <span class="rule">Mastery: 10 attempts at 75% or better</span>
+          </li>
+          </ul>
+        </li>
+        </ol>
+      </div>
+      <div class="track" data-track="numbers">
+        <h3>🔢 Numbers</h3>
+        <ol class="stages">
+        <li class="stage">
+          <h4><span class="num">1</span> Counting</h4>
+          <ul class="games">
+          <li class="game">
+            <a class="gname" href="apps/counting-pop.html">Counting Pop</a>
+            <span class="skill">Counting objects 1 to 20</span>
+            <span class="rule">Mastery: played once</span>
+          </li>
+          <li class="game">
+            <a class="gname" href="apps/quick-count.html">Quick Count</a>
+            <span class="skill">Subitising: how many without counting</span>
+            <span class="rule">Mastery: 10 attempts at 75% or better</span>
+          </li>
+          </ul>
+        </li>
+        <li class="stage">
+          <h4><span class="num">2</span> Adding &amp; Bonds</h4>
+          <ul class="games">
+          <li class="game">
+            <a class="gname" href="apps/make-ten.html">Make Ten</a>
+            <span class="skill">Number bonds that make ten</span>
+            <span class="rule">Mastery: 10 attempts at 75% or better</span>
+          </li>
+          <li class="game">
+            <a class="gname" href="apps/add-take.html">Add &amp; Take</a>
+            <span class="skill">Addition and subtraction within 10 or 20</span>
+            <span class="rule">Mastery: 10 attempts at 75% or better</span>
+          </li>
+          </ul>
+        </li>
+        <li class="stage">
+          <h4><span class="num">3</span> Patterns &amp; Shapes</h4>
+          <ul class="games">
+          <li class="game">
+            <a class="gname" href="apps/skip-count.html">Skip Count</a>
+            <span class="skill">Skip counting by 2s, 5s and 10s</span>
+            <span class="rule">Mastery: 10 attempts at 75% or better</span>
+          </li>
+          <li class="game">
+            <a class="gname" href="apps/shapes.html">Shape Pop</a>
+            <span class="skill">Shape recognition: circle, square, triangle, rectangle, star, heart</span>
+            <span class="rule">Mastery: 10 attempts at 75% or better</span>
+          </li>
+          </ul>
+        </li>
+        </ol>
+      </div>
+  </div>
+</section>
+<section class="band" id="band-y12">
+  <header class="band-head">
+    <h2>Year 1-2 <span class="ages">ages 6-8</span></h2>
+    <p class="band-sub">A session is 4 games — about 10 minutes. Stages unlock in order; the next one opens when every game in this one is mastered.</p>
+  </header>
+  <div class="tracks">
+      <div class="track" data-track="reading">
+        <h3>📖 Reading</h3>
+        <ol class="stages">
+        <li class="stage">
+          <h4><span class="num">1</span> Blending Words</h4>
+          <ul class="games">
+          <li class="game">
+            <a class="gname" href="apps/sound-it-out.html">Sound It Out</a>
+            <span class="skill">Blending sounds into a word</span>
+            <span class="rule">Mastery: played once</span>
+          </li>
+          <li class="game">
+            <a class="gname" href="apps/spell-it.html">Spell It</a>
+            <span class="skill">Encoding: building a word from the sounds you hear</span>
+            <span class="rule">Mastery: 10 attempts at 75% or better</span>
+          </li>
+          <li class="game">
+            <a class="gname" href="apps/word-families.html">Word Families</a>
+            <span class="skill">Onset and rime: swapping the first sound</span>
+            <span class="rule">Mastery: played once</span>
+          </li>
+          <li class="game">
+            <a class="gname" href="apps/rhyme-time.html">Rhyme Time</a>
+            <span class="skill">Rhyme: hearing which words end the same way</span>
+            <span class="rule">Mastery: 10 attempts at 75% or better</span>
+          </li>
+          </ul>
+        </li>
+        <li class="stage">
+          <h4><span class="num">2</span> First Reading</h4>
+          <ul class="games">
+          <li class="game">
+            <a class="gname" href="apps/sentence-pop.html">Sentence Pop</a>
+            <span class="skill">Reading connected text, word by word</span>
+            <span class="rule">Mastery: played once</span>
+          </li>
+          <li class="game">
+            <a class="gname" href="apps/sight-words.html">Sight Words</a>
+            <span class="skill">High-frequency words read at sight</span>
+            <span class="rule">Mastery: played once</span>
+          </li>
+          </ul>
+        </li>
+        <li class="stage">
+          <h4><span class="num">3</span> Letter Patterns</h4>
+          <ul class="games">
+          <li class="game">
+            <a class="gname" href="apps/digraphs.html">Digraphs</a>
+            <span class="skill">Two letters, one sound: sh, ch, th, ck, ng, qu</span>
+            <span class="rule">Mastery: played once</span>
+          </li>
+          <li class="game">
+            <a class="gname" href="apps/blends.html">Blends</a>
+            <span class="skill">Adjacent consonants: bl, cl, st, tr, fr</span>
+            <span class="rule">Mastery: played once</span>
+          </li>
+          <li class="game">
+            <a class="gname" href="apps/magic-e.html">Magic e</a>
+            <span class="skill">Silent e: short vowel to long vowel (cap to cape)</span>
+            <span class="rule">Mastery: played once</span>
+          </li>
+          </ul>
+        </li>
+        <li class="stage">
+          <h4><span class="num">4</span> Reading &amp; Fluency</h4>
+          <ul class="games">
+          <li class="game">
+            <a class="gname" href="apps/story-pop.html">Story Pop</a>
+            <span class="skill">Comprehension: literal, inference and main-idea questions</span>
+            <span class="rule">Mastery: 10 attempts at 75% or better</span>
+          </li>
+          <li class="game">
+            <a class="gname" href="apps/speed-words.html">Speed Words</a>
+            <span class="skill">Fluency: how many words in a minute</span>
+            <span class="rule">Mastery: 10 attempts at 75% or better</span>
+          </li>
+          <li class="game">
+            <a class="gname" href="apps/phonics-check.html">Phonics Check</a>
+            <span class="skill">Decoding real and made-up words (screening-check style)</span>
+            <span class="rule">Mastery: 10 attempts at 75% or better</span>
+          </li>
+          </ul>
+        </li>
+        </ol>
+      </div>
+      <div class="track" data-track="numbers">
+        <h3>🔢 Numbers</h3>
+        <ol class="stages">
+        <li class="stage">
+          <h4><span class="num">1</span> Bonds &amp; Facts</h4>
+          <ul class="games">
+          <li class="game">
+            <a class="gname" href="apps/make-ten.html">Make Ten</a>
+            <span class="skill">Number bonds that make ten</span>
+            <span class="rule">Mastery: 10 attempts at 75% or better</span>
+          </li>
+          <li class="game">
+            <a class="gname" href="apps/add-take.html">Add &amp; Take</a>
+            <span class="skill">Addition and subtraction within 10 or 20</span>
+            <span class="rule">Mastery: 10 attempts at 75% or better</span>
+          </li>
+          <li class="game">
+            <a class="gname" href="apps/counting-pop.html">Counting Pop</a>
+            <span class="skill">Counting objects 1 to 20</span>
+            <span class="rule">Mastery: played once</span>
+          </li>
+          </ul>
+        </li>
+        <li class="stage">
+          <h4><span class="num">2</span> Patterns &amp; Shapes</h4>
+          <ul class="games">
+          <li class="game">
+            <a class="gname" href="apps/skip-count.html">Skip Count</a>
+            <span class="skill">Skip counting by 2s, 5s and 10s</span>
+            <span class="rule">Mastery: 10 attempts at 75% or better</span>
+          </li>
+          <li class="game">
+            <a class="gname" href="apps/quick-count.html">Quick Count</a>
+            <span class="skill">Subitising: how many without counting</span>
+            <span class="rule">Mastery: 10 attempts at 75% or better</span>
+          </li>
+          <li class="game">
+            <a class="gname" href="apps/shapes.html">Shape Pop</a>
+            <span class="skill">Shape recognition: circle, square, triangle, rectangle, star, heart</span>
+            <span class="rule">Mastery: 10 attempts at 75% or better</span>
+          </li>
+          </ul>
+        </li>
+        </ol>
+      </div>
+  </div>
+</section>
+<section class="band" id="band-y34">
+  <header class="band-head">
+    <h2>Year 3-4 <span class="ages">ages 8-10</span></h2>
+    <p class="band-sub">A session is 5 games — about 13 minutes. Stages unlock in order; the next one opens when every game in this one is mastered.</p>
+  </header>
+  <div class="tracks">
+      <div class="track" data-track="reading">
+        <h3>📖 Reading</h3>
+        <ol class="stages">
+        <li class="stage">
+          <h4><span class="num">1</span> Letter Patterns</h4>
+          <ul class="games">
+          <li class="game">
+            <a class="gname" href="apps/digraphs.html">Digraphs</a>
+            <span class="skill">Two letters, one sound: sh, ch, th, ck, ng, qu</span>
+            <span class="rule">Mastery: played once</span>
+          </li>
+          <li class="game">
+            <a class="gname" href="apps/blends.html">Blends</a>
+            <span class="skill">Adjacent consonants: bl, cl, st, tr, fr</span>
+            <span class="rule">Mastery: played once</span>
+          </li>
+          <li class="game">
+            <a class="gname" href="apps/magic-e.html">Magic e</a>
+            <span class="skill">Silent e: short vowel to long vowel (cap to cape)</span>
+            <span class="rule">Mastery: played once</span>
+          </li>
+          </ul>
+        </li>
+        <li class="stage">
+          <h4><span class="num">2</span> Vowel Teams</h4>
+          <ul class="games">
+          <li class="game">
+            <a class="gname" href="apps/vowel-teams.html">Vowel Teams</a>
+            <span class="skill">Two vowels, one sound: ai, ee, ea, oa, oo, igh</span>
+            <span class="rule">Mastery: played once</span>
+          </li>
+          <li class="game">
+            <a class="gname" href="apps/magic-e.html">Magic e</a>
+            <span class="skill">Silent e: short vowel to long vowel (cap to cape)</span>
+            <span class="rule">Mastery: played once</span>
+          </li>
+          <li class="game">
+            <a class="gname" href="apps/digraphs.html">Digraphs</a>
+            <span class="skill">Two letters, one sound: sh, ch, th, ck, ng, qu</span>
+            <span class="rule">Mastery: played once</span>
+          </li>
+          </ul>
+        </li>
+        <li class="stage">
+          <h4><span class="num">3</span> Fluency &amp; Meaning</h4>
+          <ul class="games">
+          <li class="game">
+            <a class="gname" href="apps/speed-words.html">Speed Words</a>
+            <span class="skill">Fluency: how many words in a minute</span>
+            <span class="rule">Mastery: 10 attempts at 75% or better</span>
+          </li>
+          <li class="game">
+            <a class="gname" href="apps/story-pop.html">Story Pop</a>
+            <span class="skill">Comprehension: literal, inference and main-idea questions</span>
+            <span class="rule">Mastery: 10 attempts at 75% or better</span>
+          </li>
+          <li class="game">
+            <a class="gname" href="apps/sight-words.html">Sight Words</a>
+            <span class="skill">High-frequency words read at sight</span>
+            <span class="rule">Mastery: played once</span>
+          </li>
+          </ul>
+        </li>
+        <li class="stage">
+          <h4><span class="num">4</span> Spelling &amp; Check</h4>
+          <ul class="games">
+          <li class="game">
+            <a class="gname" href="apps/spell-it.html">Spell It</a>
+            <span class="skill">Encoding: building a word from the sounds you hear</span>
+            <span class="rule">Mastery: 10 attempts at 75% or better</span>
+          </li>
+          <li class="game">
+            <a class="gname" href="apps/phonics-check.html">Phonics Check</a>
+            <span class="skill">Decoding real and made-up words (screening-check style)</span>
+            <span class="rule">Mastery: 10 attempts at 75% or better</span>
+          </li>
+          </ul>
+        </li>
+        <li class="stage">
+          <h4><span class="num">5</span> Word Study</h4>
+          <ul class="games">
+          <li class="game">
+            <a class="gname" href="apps/word-builders.html">Word Builders</a>
+            <span class="skill">Morphology: prefixes, roots and suffixes</span>
+            <span class="rule">Mastery: 10 attempts at 75% or better</span>
+          </li>
+          <li class="game">
+            <a class="gname" href="apps/spelling-rules.html">Spelling Rules</a>
+            <span class="skill">Spelling rules: doubling, silent e, plurals, -able/-ible</span>
+            <span class="rule">Mastery: 10 attempts at 75% or better</span>
+          </li>
+          <li class="game">
+            <a class="gname" href="apps/homophones.html">Homophones</a>
+            <span class="skill">Homophones: choosing the word that fits the meaning</span>
+            <span class="rule">Mastery: 10 attempts at 75% or better</span>
+          </li>
+          <li class="game">
+            <a class="gname" href="apps/proofread.html">Proofread</a>
+            <span class="skill">Editing: finding and fixing one error in a sentence</span>
+            <span class="rule">Mastery: 10 attempts at 75% or better</span>
+          </li>
+          </ul>
+        </li>
+        </ol>
+      </div>
+      <div class="track" data-track="numbers">
+        <h3>🔢 Numbers</h3>
+        <ol class="stages">
+        <li class="stage">
+          <h4><span class="num">1</span> Add &amp; Take</h4>
+          <ul class="games">
+          <li class="game">
+            <a class="gname" href="apps/add-take.html">Add &amp; Take</a>
+            <span class="skill">Addition and subtraction within 10 or 20</span>
+            <span class="rule">Mastery: 10 attempts at 75% or better</span>
+          </li>
+          <li class="game">
+            <a class="gname" href="apps/make-ten.html">Make Ten</a>
+            <span class="skill">Number bonds that make ten</span>
+            <span class="rule">Mastery: 10 attempts at 75% or better</span>
+          </li>
+          </ul>
+        </li>
+        <li class="stage">
+          <h4><span class="num">2</span> Times Tables</h4>
+          <ul class="games">
+          <li class="game">
+            <a class="gname" href="apps/table-dash.html">Table Dash</a>
+            <span class="skill">Times tables 2 to 12 and their division facts</span>
+            <span class="rule">Mastery: 10 attempts at 75% or better</span>
+          </li>
+          <li class="game">
+            <a class="gname" href="apps/skip-count.html">Skip Count</a>
+            <span class="skill">Skip counting by 2s, 5s and 10s</span>
+            <span class="rule">Mastery: 10 attempts at 75% or better</span>
+          </li>
+          </ul>
+        </li>
+        <li class="stage">
+          <h4><span class="num">3</span> Fractions &amp; Percent</h4>
+          <ul class="games">
+          <li class="game">
+            <a class="gname" href="apps/fraction-pop.html">Fraction Pop</a>
+            <span class="skill">Fractions: equivalence, comparison, decimals and percent</span>
+            <span class="rule">Mastery: 10 attempts at 75% or better</span>
+          </li>
+          <li class="game">
+            <a class="gname" href="apps/table-dash.html">Table Dash</a>
+            <span class="skill">Times tables 2 to 12 and their division facts</span>
+            <span class="rule">Mastery: 10 attempts at 75% or better</span>
+          </li>
+          </ul>
+        </li>
+        <li class="stage">
+          <h4><span class="num">4</span> Money &amp; Time</h4>
+          <ul class="games">
+          <li class="game">
+            <a class="gname" href="apps/money-time.html">Money &amp; Time</a>
+            <span class="skill">Money and time: change, elapsed time, 24-hour, timetables</span>
+            <span class="rule">Mastery: 10 attempts at 75% or better</span>
+          </li>
+          <li class="game">
+            <a class="gname" href="apps/quick-count.html">Quick Count</a>
+            <span class="skill">Subitising: how many without counting</span>
+            <span class="rule">Mastery: 10 attempts at 75% or better</span>
+          </li>
+          </ul>
+        </li>
+        <li class="stage">
+          <h4><span class="num">5</span> Word Problems</h4>
+          <ul class="games">
+          <li class="game">
+            <a class="gname" href="apps/word-problems.html">Word Problems</a>
+            <span class="skill">Two-step word problems, with the working shown</span>
+            <span class="rule">Mastery: 10 attempts at 75% or better</span>
+          </li>
+          <li class="game">
+            <a class="gname" href="apps/money-time.html">Money &amp; Time</a>
+            <span class="skill">Money and time: change, elapsed time, 24-hour, timetables</span>
+            <span class="rule">Mastery: 10 attempts at 75% or better</span>
+          </li>
+          </ul>
+        </li>
+        <li class="stage">
+          <h4><span class="num">6</span> Shape &amp; Space</h4>
+          <ul class="games">
+          <li class="game">
+            <a class="gname" href="apps/shapes.html">Shape Pop</a>
+            <span class="skill">Shape recognition: circle, square, triangle, rectangle, star, heart</span>
+            <span class="rule">Mastery: 10 attempts at 75% or better</span>
+          </li>
+          </ul>
+        </li>
+        </ol>
+      </div>
+  </div>
+</section>
+<section class="band" id="band-y56">
+  <header class="band-head">
+    <h2>Year 5-6 <span class="ages">ages 10-12</span></h2>
+    <p class="band-sub">A session is 6 games — about 15 minutes. Stages unlock in order; the next one opens when every game in this one is mastered.</p>
+  </header>
+  <div class="tracks">
+      <div class="track" data-track="reading">
+        <h3>📖 Reading</h3>
+        <ol class="stages">
+        <li class="stage">
+          <h4><span class="num">1</span> Vowel Teams</h4>
+          <ul class="games">
+          <li class="game">
+            <a class="gname" href="apps/vowel-teams.html">Vowel Teams</a>
+            <span class="skill">Two vowels, one sound: ai, ee, ea, oa, oo, igh</span>
+            <span class="rule">Mastery: played once</span>
+          </li>
+          <li class="game">
+            <a class="gname" href="apps/digraphs.html">Digraphs</a>
+            <span class="skill">Two letters, one sound: sh, ch, th, ck, ng, qu</span>
+            <span class="rule">Mastery: played once</span>
+          </li>
+          <li class="game">
+            <a class="gname" href="apps/blends.html">Blends</a>
+            <span class="skill">Adjacent consonants: bl, cl, st, tr, fr</span>
+            <span class="rule">Mastery: played once</span>
+          </li>
+          </ul>
+        </li>
+        <li class="stage">
+          <h4><span class="num">2</span> Fluency</h4>
+          <ul class="games">
+          <li class="game">
+            <a class="gname" href="apps/speed-words.html">Speed Words</a>
+            <span class="skill">Fluency: how many words in a minute</span>
+            <span class="rule">Mastery: 10 attempts at 75% or better</span>
+          </li>
+          <li class="game">
+            <a class="gname" href="apps/story-pop.html">Story Pop</a>
+            <span class="skill">Comprehension: literal, inference and main-idea questions</span>
+            <span class="rule">Mastery: 10 attempts at 75% or better</span>
+          </li>
+          <li class="game">
+            <a class="gname" href="apps/sight-words.html">Sight Words</a>
+            <span class="skill">High-frequency words read at sight</span>
+            <span class="rule">Mastery: played once</span>
+          </li>
+          </ul>
+        </li>
+        <li class="stage">
+          <h4><span class="num">3</span> Spelling &amp; Check</h4>
+          <ul class="games">
+          <li class="game">
+            <a class="gname" href="apps/spell-it.html">Spell It</a>
+            <span class="skill">Encoding: building a word from the sounds you hear</span>
+            <span class="rule">Mastery: 10 attempts at 75% or better</span>
+          </li>
+          <li class="game">
+            <a class="gname" href="apps/phonics-check.html">Phonics Check</a>
+            <span class="skill">Decoding real and made-up words (screening-check style)</span>
+            <span class="rule">Mastery: 10 attempts at 75% or better</span>
+          </li>
+          <li class="game">
+            <a class="gname" href="apps/word-families.html">Word Families</a>
+            <span class="skill">Onset and rime: swapping the first sound</span>
+            <span class="rule">Mastery: played once</span>
+          </li>
+          </ul>
+        </li>
+        <li class="stage">
+          <h4><span class="num">4</span> Word Study</h4>
+          <ul class="games">
+          <li class="game">
+            <a class="gname" href="apps/word-builders.html">Word Builders</a>
+            <span class="skill">Morphology: prefixes, roots and suffixes</span>
+            <span class="rule">Mastery: 10 attempts at 75% or better</span>
+          </li>
+          <li class="game">
+            <a class="gname" href="apps/spelling-rules.html">Spelling Rules</a>
+            <span class="skill">Spelling rules: doubling, silent e, plurals, -able/-ible</span>
+            <span class="rule">Mastery: 10 attempts at 75% or better</span>
+          </li>
+          <li class="game">
+            <a class="gname" href="apps/homophones.html">Homophones</a>
+            <span class="skill">Homophones: choosing the word that fits the meaning</span>
+            <span class="rule">Mastery: 10 attempts at 75% or better</span>
+          </li>
+          <li class="game">
+            <a class="gname" href="apps/proofread.html">Proofread</a>
+            <span class="skill">Editing: finding and fixing one error in a sentence</span>
+            <span class="rule">Mastery: 10 attempts at 75% or better</span>
+          </li>
+          </ul>
+        </li>
+        </ol>
+      </div>
+      <div class="track" data-track="numbers">
+        <h3>🔢 Numbers</h3>
+        <ol class="stages">
+        <li class="stage">
+          <h4><span class="num">1</span> Number Facts</h4>
+          <ul class="games">
+          <li class="game">
+            <a class="gname" href="apps/add-take.html">Add &amp; Take</a>
+            <span class="skill">Addition and subtraction within 10 or 20</span>
+            <span class="rule">Mastery: 10 attempts at 75% or better</span>
+          </li>
+          <li class="game">
+            <a class="gname" href="apps/make-ten.html">Make Ten</a>
+            <span class="skill">Number bonds that make ten</span>
+            <span class="rule">Mastery: 10 attempts at 75% or better</span>
+          </li>
+          <li class="game">
+            <a class="gname" href="apps/skip-count.html">Skip Count</a>
+            <span class="skill">Skip counting by 2s, 5s and 10s</span>
+            <span class="rule">Mastery: 10 attempts at 75% or better</span>
+          </li>
+          </ul>
+        </li>
+        <li class="stage">
+          <h4><span class="num">2</span> Times Tables</h4>
+          <ul class="games">
+          <li class="game">
+            <a class="gname" href="apps/table-dash.html">Table Dash</a>
+            <span class="skill">Times tables 2 to 12 and their division facts</span>
+            <span class="rule">Mastery: 10 attempts at 75% or better</span>
+          </li>
+          <li class="game">
+            <a class="gname" href="apps/skip-count.html">Skip Count</a>
+            <span class="skill">Skip counting by 2s, 5s and 10s</span>
+            <span class="rule">Mastery: 10 attempts at 75% or better</span>
+          </li>
+          </ul>
+        </li>
+        <li class="stage">
+          <h4><span class="num">3</span> Fractions &amp; Percent</h4>
+          <ul class="games">
+          <li class="game">
+            <a class="gname" href="apps/fraction-pop.html">Fraction Pop</a>
+            <span class="skill">Fractions: equivalence, comparison, decimals and percent</span>
+            <span class="rule">Mastery: 10 attempts at 75% or better</span>
+          </li>
+          <li class="game">
+            <a class="gname" href="apps/table-dash.html">Table Dash</a>
+            <span class="skill">Times tables 2 to 12 and their division facts</span>
+            <span class="rule">Mastery: 10 attempts at 75% or better</span>
+          </li>
+          </ul>
+        </li>
+        <li class="stage">
+          <h4><span class="num">4</span> Money &amp; Time</h4>
+          <ul class="games">
+          <li class="game">
+            <a class="gname" href="apps/money-time.html">Money &amp; Time</a>
+            <span class="skill">Money and time: change, elapsed time, 24-hour, timetables</span>
+            <span class="rule">Mastery: 10 attempts at 75% or better</span>
+          </li>
+          <li class="game">
+            <a class="gname" href="apps/word-problems.html">Word Problems</a>
+            <span class="skill">Two-step word problems, with the working shown</span>
+            <span class="rule">Mastery: 10 attempts at 75% or better</span>
+          </li>
+          </ul>
+        </li>
+        <li class="stage">
+          <h4><span class="num">5</span> Word Problems</h4>
+          <ul class="games">
+          <li class="game">
+            <a class="gname" href="apps/word-problems.html">Word Problems</a>
+            <span class="skill">Two-step word problems, with the working shown</span>
+            <span class="rule">Mastery: 10 attempts at 75% or better</span>
+          </li>
+          <li class="game">
+            <a class="gname" href="apps/fraction-pop.html">Fraction Pop</a>
+            <span class="skill">Fractions: equivalence, comparison, decimals and percent</span>
+            <span class="rule">Mastery: 10 attempts at 75% or better</span>
+          </li>
+          </ul>
+        </li>
+        <li class="stage">
+          <h4><span class="num">6</span> Quantities &amp; Shape</h4>
+          <ul class="games">
+          <li class="game">
+            <a class="gname" href="apps/quick-count.html">Quick Count</a>
+            <span class="skill">Subitising: how many without counting</span>
+            <span class="rule">Mastery: 10 attempts at 75% or better</span>
+          </li>
+          <li class="game">
+            <a class="gname" href="apps/shapes.html">Shape Pop</a>
+            <span class="skill">Shape recognition: circle, square, triangle, rectangle, star, heart</span>
+            <span class="rule">Mastery: 10 attempts at 75% or better</span>
+          </li>
+          </ul>
+        </li>
+        </ol>
+      </div>
+  </div>
+</section>
+  <p class="foot">
+    Generated from <code>shared/plan-core.js</code> by <code>deno task curriculum</code> — the same
+    stages, games and mastery rules the app runs on, so this page cannot drift from what is taught.
+    Print it for one band per page.
+  </p>
+</div>
+</body>
+</html>

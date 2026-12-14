@@ -396,7 +396,7 @@ export function differByRule(rule: string, right: string, wrong: string): boolea
 
 /** Shape checks the games depend on. `bandKey` is the band the pack sits in, so
     a rule can be band-relative (which school years a passage may be written for). */
-function shapeErrors(key: string, data: any, bandKey = ""): string[] {
+export function shapeErrors(key: string, data: any, bandKey = ""): string[] {
   const out: string[] = [];
   if (key === "sounds") {
     const s = data.sounds;

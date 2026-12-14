@@ -10,12 +10,15 @@ import {
   appSlugs,
   computeAssetsHash,
   htmlPages,
+  hubSets,
   loadData,
   parsePrecache,
   readAssetsHash,
   ROOT,
   scriptSrcs,
 } from "./lib.ts";
+import { contractErrors } from "./contract.ts";
+import { curriculumFor } from "./curriculum.ts";
 import {
   AREA_KEYS,
   BAND_KEYS,
@@ -113,26 +116,32 @@ if (!loader) {
   );
 }
 
-/* ---------------- contract: games <-> files <-> plan <-> cache ---------------- */
-const slugsOnDisk = appSlugs();
+/* ---------------- contract: every game in all five places ---------------- */
+// A game is real when it has a page, a GAMES entry, a stage in a band, a tile on
+// the home screen and a line in the offline cache — and when nothing else
+// advertises a game that no band plays. Per-item messages: the failing slug is
+// in the message, so a content author knows exactly what to fix.
 const slugsInPlan = Object.keys(C.GAMES);
 const precache = parsePrecache();
-
-slugsInPlan.forEach((slug) => {
-  ok(slugsOnDisk.includes(slug), `plan references "${slug}" but apps/${slug}.html is missing`);
-  ok(precache.includes(`apps/${slug}.html`), `apps/${slug}.html is not in the service-worker PRECACHE`);
-});
-slugsOnDisk.forEach((slug) => {
-  ok(
-    slugsInPlan.includes(slug),
-    `apps/${slug}.html exists but isn't in the plan catalogue (plan-core GAMES)`,
-  );
-});
+const hubs = hubSets();
+if (!hubs.length || hubs.every((h) => !h.slugs.length)) {
+  errors.push("index.html has no hub categories (no HUB_* set with apps/<slug>.html tiles was found)");
+}
+contractErrors({
+  games: C.GAMES,
+  skills: C.SKILLS || null,
+  bands: C.BANDS,
+  bandKeys: C.BAND_KEYS,
+  appsOnDisk: appSlugs(),
+  hubs,
+  precache,
+}).forEach((e) => errors.push(e));
 
 [
   "index.html",
   "parent.html",
   "placement.html",
+  "curriculum.html",
   "manifest.webmanifest",
   "shared/pop.css",
   "shared/profile-core.js",
@@ -218,6 +227,38 @@ const placeSrc = fs.readFileSync(new URL("../shared/placement.js", import.meta.u
   ok(!placeSrc.includes(banned), `shared/placement.js must stay pure but uses "${banned}"`);
 });
 
+/* ---------------- the curriculum map cannot drift from the plan ---------------- */
+// curriculum.html is generated from plan-core, so a stale page means it is
+// telling a parent something the app no longer does. Rendering it here and
+// comparing bytes makes a plan edit and a curriculum edit one commit.
+{
+  const curriculumPath = path.join(ROOT, "curriculum.html");
+  if (!fs.existsSync(curriculumPath)) {
+    errors.push("curriculum.html is missing — run `deno task curriculum`");
+  } else if (fs.readFileSync(curriculumPath, "utf8") !== curriculumFor()) {
+    errors.push(
+      "curriculum.html is out of date (a band, stage, game or skill line changed) — " +
+        "run `deno task curriculum`",
+    );
+  }
+  // and every game a band plays has to be on the page for that band
+  const html = fs.existsSync(curriculumPath) ? fs.readFileSync(curriculumPath, "utf8") : "";
+  C.BAND_KEYS.forEach((band) => {
+    const section = html.split(`id="band-${band}"`)[1] || "";
+    const mine = section.split('id="band-')[0];
+    ["reading", "numbers"].forEach((track) => {
+      (C.trackStages(band, track) as Array<{ name: string; games: string[] }>).forEach((stage) => {
+        stage.games.forEach((slug) => {
+          ok(
+            mine.includes(`apps/${slug}.html`),
+            `curriculum.html does not list "${slug}" under the ${band} band stage "${stage.name}"`,
+          );
+        });
+      });
+    });
+  });
+}
+
 /* ---------------- service-worker hash guard (kills the stale-cache bug) ---------------- */
 const stamped = readAssetsHash();
 const actual = computeAssetsHash();
@@ -250,6 +291,10 @@ if (errors.length) {
   errors.forEach((e) => console.error("  • " + e));
   Deno.exit(1);
 }
+console.log(
+  `  contract: ${slugsInPlan.length} games, 0 orphans — each has a page, a GAMES entry, a band ` +
+    `stage, a home tile, a skill line and a PRECACHE entry`,
+);
 console.log(
   "✓ validate: content, packs, contract and service-worker cache all consistent (" + slugsInPlan.length +
     " games).",

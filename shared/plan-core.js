@@ -66,6 +66,56 @@
     "word-problems": { name: "Word Problems", gid: "wordproblems", kind: "recall" },
   };
 
+  /** What each game teaches, in one line. This is the left column of the
+      curriculum map (`deno task curriculum`) and the answer to "what is this
+      game for?" everywhere else. Every slug in GAMES must have one — the
+      validator fails an orphan skill line either way round.
+      @type {Record<string,string>} */
+  var SKILLS = {
+    // --- naming and first words
+    "animal-pop": "Vocabulary: naming animals from pictures",
+    "color-pop": "Vocabulary: colour names, heard and shown",
+    "where-is-it": "Vocabulary: choosing the picture that matches a word",
+    // --- letters, sounds and phonemic awareness
+    "alphabet-pop": "Letter names and sounds, A to Z",
+    "sound-match": "Hearing a sound and finding its letter",
+    "first-sounds": "Phonemic awareness: the first sound in a word",
+    "letter-trace": "Letter formation, traced by finger or stylus",
+    // --- blending and building words
+    "sound-it-out": "Blending sounds into a word",
+    "spell-it": "Encoding: building a word from the sounds you hear",
+    "word-families": "Onset and rime: swapping the first sound",
+    "rhyme-time": "Rhyme: hearing which words end the same way",
+    "magic-e": "Silent e: short vowel to long vowel (cap to cape)",
+    // --- phonics patterns
+    "digraphs": "Two letters, one sound: sh, ch, th, ck, ng, qu",
+    "blends": "Adjacent consonants: bl, cl, st, tr, fr",
+    "vowel-teams": "Two vowels, one sound: ai, ee, ea, oa, oo, igh",
+    "phonics-check": "Decoding real and made-up words (screening-check style)",
+    // --- connected text and comprehension
+    "sentence-pop": "Reading connected text, word by word",
+    "sight-words": "High-frequency words read at sight",
+    "story-pop": "Comprehension: literal, inference and main-idea questions",
+    "speed-words": "Fluency: how many words in a minute",
+    // --- word study above the phonics code
+    "word-builders": "Morphology: prefixes, roots and suffixes",
+    "spelling-rules": "Spelling rules: doubling, silent e, plurals, -able/-ible",
+    "homophones": "Homophones: choosing the word that fits the meaning",
+    "proofread": "Editing: finding and fixing one error in a sentence",
+    // --- early numeracy
+    "counting-pop": "Counting objects 1 to 20",
+    "quick-count": "Subitising: how many without counting",
+    "make-ten": "Number bonds that make ten",
+    "add-take": "Addition and subtraction within 10 or 20",
+    "skip-count": "Skip counting by 2s, 5s and 10s",
+    "shapes": "Shape recognition: circle, square, triangle, rectangle, star, heart",
+    // --- numeracy, Years 3-6
+    "table-dash": "Times tables 2 to 12 and their division facts",
+    "fraction-pop": "Fractions: equivalence, comparison, decimals and percent",
+    "money-time": "Money and time: change, elapsed time, 24-hour, timetables",
+    "word-problems": "Two-step word problems, with the working shown",
+  };
+
   /* ---------- age bands ----------
      One engine, five levels. A band is a whole curriculum for one age: its own
      reading ladder, numbers ladder and session length. `plan.js` reads the
@@ -511,6 +561,7 @@
     MASTER_SEEN: MASTER_SEEN,
     MASTER_ACC: MASTER_ACC,
     GAMES: GAMES,
+    SKILLS: SKILLS,
     READING: READING,
     NUMBERS: NUMBERS,
     BANDS: BANDS,

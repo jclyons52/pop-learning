@@ -1,113 +1,118 @@
 # 🗺️ Pop Learning — roadmap
 
-A staged plan for growing the suite as my daughter progresses. Aligned to the
-Australian Foundation → Year 2 literacy & numeracy progression and to
-evidence-based **systematic synthetic phonics** (the "science of reading").
+How the suite grows: **one plan engine, five levels**. Each age band is a whole
+curriculum — its own reading ladder, numbers ladder and session length — so
+reaching a new age is a content job, not a rewrite. The five bands follow the
+Australian Foundation → Year 6 literacy and numeracy progression, with reading
+ordered by evidence-based **systematic synthetic phonics** (the "science of
+reading").
 
-**Guiding principle:** build _just ahead_ of where she is — not everything at
-once. Each game stays one-tap-simple. Keep it free, offline, no accounts, no
-ads. Don't let new features compete with the actual reading.
+**The promise, unchanged as the suite grows:** free, works offline, no ads, and
+no sign-up to play. A child taps a game and plays. The optional grown-up account
+exists to watch progress from another device, never to gatekeep play.
+
+**Guiding principle:** build _just ahead_ of where a learner is — not everything
+at once. Each game stays one-tap-simple, and every game teaches exactly one skill
+the curriculum map can name.
 
 ---
 
 ## ✅ Shipped
 
-**Letters & sounds**
+**The engine**
 
-- **Alphabet Pop** — letters A–Z, their sounds, a word + picture each.
-- **Sound Match** — hear a sound → find the letter (active recall).
-- **First Sounds** — what sound does a word start with? (phonemic awareness)
-- **Letter Trace** — finger-tracing for letter formation.
-
-**Blending & word building**
-
-- **Sound It Out** — tap each letter's sound, then blend. Now with a **🐢 Slow**
-  guided "successive blending" mode (c … ca … cat) for when blending is hard.
-- **Word Families** — same rime, swap the onset (cat/hat/bat).
-- **Rhyme Time** — find the word that rhymes (phonemic awareness).
-- **Magic e** — silent e makes the vowel say its name (cap → cape).
-- **Spell It** — build the word you hear from letter tiles (encoding).
-
-**Phonics patterns**
-
-- **Digraphs** — sh, ch, th, wh, ck, ng, qu.
-- **Blends** — bl, cl, st, tr, fr… (consonant blends).
-- **Vowel Teams** — ai, ee, ea, oa, oo, igh…
-
-**Reading**
-
-- **Sight Words** — high-frequency "Magic Words" with sentences.
-- **Sentence Pop** — read a decodable sentence, word by word.
-- **Story Pop** — read a mini-story, then answer a comprehension question.
-- **Speed Words** — 60-second fluency sprint.
-- **Phonics Check** — read real + made-up words (Year 1 Phonics Screening style).
-
-**Numbers**
-
-- **Counting Pop** — count objects 1–20.
-- **Quick Count** — subitising (how many did you see?).
-- **Make Ten** — number bonds to 10 on a ten-frame.
-- **Add & Take** — add/subtract within 10 or 20, with picture support.
-- **Skip Count** — count by 2s, 5s, 10s.
-- **Shape Pop** — recognise circle/square/triangle/rectangle/star/heart.
-
-**Numbers, Years 3–6** (studio look)
-
-- **Table Dash** — multiplication and division facts 2–12, a per-table mastery strip, a
-  one-table focus and a 60-second sprint with a personal best. A miss shows the fact family
-  (3 × 4 = 4 × 3 = 12 ÷ 4 = 12 ÷ 3).
-- **Fraction Pop** — equivalent fractions, which is the largest, same-denominator addition,
-  and fraction ⇄ decimal ⇄ percent, all with a strip model.
-- **Money & Time** — change from $20, elapsed time, 12 ⇄ 24-hour clocks, and reading a
-  four-bus timetable.
-- **Word Problems** — two-step problems (multiply then subtract, money, measurement) with
-  four options and each step of the working shown.
-
-**Across the whole suite**
-
-- **Daily Plan** — an adaptive ~10-minute daily session on the home screen
-  (warm-up → 2 focus → numbers), built from a stage curriculum + her progress,
-  with spaced review, mastery-gated stage progression (automatic, with a parent
-  override in Grown-up Corner), a gentle streak and a finish celebration.
-- **Voice picker** — choose the best device voice; saved across all games.
-- **Progress store** — per-item mastery in `localStorage` (`Pop.progress`).
-- **Sticker rewards** — a sticker every few correct answers (`Pop.stickers`).
-- **Grown-up Corner** (`parent.html`) — summary, sticker shelf, an A–Z
-  letter-sounds heat grid, and a per-game table so you can see what's sticking.
-- **Shared content module** (`shared/data.js`) — all word/phonics lists in one
-  place; the duplicated letter list is now shared.
+- **Bands** — Pre-reader (3-4), Foundation (5-6), Year 1-2 (6-8), Year 3-4
+  (8-10), Year 5-6 (10-12). The band decides the stages the day's plan draws
+  from and how long a session runs (3 to 6 games, about 8-15 minutes).
+- **Daily plan** — a warm-up from the stage just finished, focus games from the
+  current stage, an occasional stretch peek ahead, always a number game. Spaced
+  review, mastery-gated stage progression (automatic, with a parent override in
+  the Grown-up Corner), a gentle streak and a finish celebration.
+- **Mastery rules** — a recall game is mastered at 10 attempts with 75% accuracy;
+  a look-and-say game is mastered once played. The same rule is printed on the
+  curriculum map, so what a parent reads is what the app does.
+- **The level check** (`placement.html`) — a dozen questions set the band and the
+  starting stage; a grown-up can override either one.
+- **Curriculum map** (`curriculum.html`) — generated from `plan-core.js`: every
+  band, its stages in teaching order, the games in each stage, the skill each
+  game targets and its mastery rule. One printable page per band, linked from the
+  Grown-up Corner.
+- **Grown-up Corner** (`parent.html`) — a profile and age band per child, a
+  progress heat-grid, the sticker shelf, per-game stats, the stage steppers and a
+  printable weekly report.
 - **Content packs** (`content/<band>/<area>.js` + `content/manifest.json`) —
-  each age band's phonics, reading, maths and first-word content in its own
-  file, loaded on demand by `shared/content.js` and validated per band
-  (graphemes, duplicate ids, game slugs, size budget). One curated set per
-  band from pre-reader to Year 5-6, instead of one file for every page.
+  each band's phonics, reading, maths, words and spelling content in its own file,
+  loaded on demand by `shared/content.js` and validated per band (graphemes,
+  duplicate ids, game slugs, size budget).
+- **Authoring CLI** — `deno task new-item` / `deno task new-story` add a
+  correctly shaped, validated content entry and wire the manifest and offline
+  cache, so content grows without hand edits to `data.js`, `plan-core.js`,
+  `index.html` or the service worker.
+- **The game contract** — a game needs a page, a `GAMES` entry, a stage in a band,
+  a home-screen tile, a `PRECACHE` line and a skill line. Anything left behind in
+  one of those places is an orphan and fails `deno task validate`.
+- **Optional teacher dashboard** — Deno + Deno KV: class codes, device sync and a
+  one-page weekly report.
+
+**Pre-reader (3-4)** — Animal Pop, Color Splat, Alphabet Pop, Where Is It?,
+Letter Trace, Sound Match, First Sounds, Sound It Out, Counting Pop, Quick Count,
+Shape Pop. Naming and hearing sounds, not blending yet.
+
+**Foundation (5-6)** — the full first ladder: Alphabet Pop, Sound Match, First
+Sounds, Letter Trace, Sound It Out (with a 🐢 slow successive-blending mode),
+Word Families, Rhyme Time, Magic e, Spell It, Digraphs, Blends, Vowel Teams, Sight
+Words, Sentence Pop, Story Pop, Speed Words, Phonics Check, Counting Pop, Quick
+Count, Make Ten, Add & Take, Skip Count, Shape Pop.
+
+**Year 1-2 (6-8)** — blending assumed: the pattern and sight-word ladder plus
+bonds, facts, patterns and shapes.
+
+**Year 3-4 (8-10)** — vowel teams, fluency and comprehension, and the word-study
+ladder: Word Builders (morphology), Spelling Rules, Homophones, Proofread.
+Numbers: Table Dash (tables 2-12 and division, 60-second sprint), Fraction Pop,
+Money & Time, Word Problems.
+
+**Year 5-6 (10-12)** — the same word-study ladder with harder morphology,
+proofreading and comprehension passages, and number work on fractions, percent,
+money, time and two-step problems.
 
 ---
 
-## 🔭 Next / nice-to-have
+## 🔭 Next
 
-The roadmap's core is built. Future depth, roughly in priority order:
+In priority order. Everything here is content and depth on the existing engine.
 
-- [ ] **More content per game** — deeper digraph/blend/vowel-team word banks,
-      more decodable sentences and stories, more sight-word sets.
-- [ ] **Decodable reader library** — short multi-page stories that only use
-      phonics taught so far, with tap-to-hear words.
-- [ ] **Parent settings** — choose which sets/levels are active per child, and
-      multiple child profiles. (Reset progress already lives in Grown-up Corner.)
+- [ ] **10x the content** — more passages, stories, decodable sentences and
+      sight-word sets per band, and deeper digraph/blend/vowel-team word banks. The
+      authoring CLI and the per-band packs exist so this is authoring, not code.
+- [ ] **Word-level scaffolding** — extend `new-item` to the phonics rows (`cvc`,
+      `digraphs`, `blends`, `vowelTeams`, `magicE`) behind `--word/--pattern/--sound`
+      prompts, so only genuinely hand-written content stays manual.
+- [ ] **Decodable reader library** — short multi-page readers that use only the
+      phonics taught so far, with tap-to-hear words, sitting after Story Pop.
+- [ ] **Band handover** — a gentle "ready for the next band" prompt when a child
+      has mastered the last stage of theirs, instead of a silent switch.
+- [ ] **Parent settings per child** — choose which stages or sets are active, and
+      several child profiles on one device (progress reset already lives in the
+      Grown-up Corner).
 - [ ] **Handwriting accuracy** — optional stroke-order guidance and gentle
       "stay on the line" feedback in Letter Trace.
-- [ ] **Numeracy depth** — teen-number place value, doubles, simple money/time.
-- [ ] **Multiple child profiles** — separate plans/progress per child.
+- [ ] **Numeracy depth** — teen-number place value, doubles and near-doubles, and
+      simple money counting in the earlier bands.
 
 ## 🚫 Deliberately avoiding
 
 - Feature creep — each game must stay simple enough for a 5-year-old alone.
-- Heavy gamification that distracts from reading.
-- Anything requiring accounts, network, or that breaks offline use.
+- Heavy gamification that competes with the reading (no lives, energy or timers
+  on the early bands).
+- Anything that needs an account, a connection or an ad to play.
+- Content the curriculum map cannot name: if a game's skill cannot be said in one
+  line, it isn't ready.
 
 ---
 
-_Pedagogy note: the games follow structured-literacy ordering (phonemic
-awareness → letter-sounds → blending CVC → digraphs/blends → long vowels →
-connected text → fluency/comprehension). Many "sight words" are partly
-decodable — teach the tricky part explicitly rather than pure rote._
+_Pedagogy note: reading follows structured-literacy ordering (phonemic awareness
+→ letter-sounds → blending CVC → digraphs/blends → long vowels → connected text →
+fluency → comprehension → morphology and spelling), and each band starts where
+the previous one left off rather than repeating it. Many "sight words" are partly
+decodable — the tricky part is taught explicitly rather than learned by rote._
