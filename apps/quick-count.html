@@ -199,7 +199,7 @@
        Escape  back to the hub */
   Pop.keys({
     next: next,
-    confirm: speakPrompt,
+    confirm: showFlash,
     pick: function(i){
       var btn = choicesEl.children[i];
       if(btn && !btn.disabled) btn.click();
