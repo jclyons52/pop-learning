@@ -22,7 +22,9 @@
   // `best` holds personal records per game (Table Dash's sprint best), which
   // belong to the child who set them, not to the device. `placement` is the
   // level screener's last result: the band and stage pins it wrote, plus the
-  // sentence that explains them.
+  // sentence that explains them. `time` is seconds of visible practice per day
+  // (date -> seconds): the dashboard reports it as minutes, which a tap count
+  // in `activity` cannot honestly stand in for.
   var PARTS = [
     "progress",
     "activity",
@@ -33,6 +35,7 @@
     "plan",
     "best",
     "placement",
+    "time",
   ];
 
   // Keys the single-learner version wrote. Still read as a fallback for one

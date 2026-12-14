@@ -133,3 +133,17 @@ Deno.test("only the adopting profile may read the legacy keys", () => {
   assert.equal(C.canReadLegacy(null, "p1"), false); // nothing was adopted
   assert.equal(C.canReadLegacy(undefined, "p1"), false);
 });
+
+Deno.test("each profile links to its own student, and time is a per-learner part", () => {
+  // Two children on one tablet must never share a student id: the dashboard
+  // sync sends whatever this key holds, so one key per profile is the whole
+  // isolation story.
+  assert.equal(C.profileKey("p1", "studentId"), "pop.p1.studentId");
+  assert.equal(C.profileKey("p2", "studentId"), "pop.p2.studentId");
+  assert.notEqual(C.profileKey("p1", "studentId"), C.profileKey("p2", "studentId"));
+  // seconds of practice per day — the dashboard's "minutes this week"
+  assert.ok(C.PARTS.indexOf("time") >= 0, "time should be a per-learner part");
+  assert.equal(C.profileKey("p2", "time"), "pop.p2.time");
+  assert.equal(C.legacyKey("time"), null); // never existed before profiles
+  assert.throws(() => C.profileKey("p1", "not-a-part"));
+});

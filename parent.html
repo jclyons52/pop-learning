@@ -249,10 +249,10 @@
     <section class="panel" id="linkPanel">
       <h2>🔗 Link to Dashboard</h2>
       <p class="sub">
-        Enter the 4-letter code from your Parent/Teacher Dashboard to sync this device's progress to the cloud.
+        Enter this child's 4-letter code from the Parent/Teacher Dashboard — or your teacher's 6-character class code — to sync what they do here to the cloud.
       </p>
       <div style="display: flex; gap: 10px; margin-top: 10px;">
-        <input type="text" id="linkCodeInput" placeholder="e.g. ABCD" style="padding: 10px; font-size: 1.2rem; text-transform: uppercase; width: 120px; text-align: center; border-radius: 8px; border: 1px solid #ccc;" maxlength="4">
+        <input type="text" id="linkCodeInput" placeholder="e.g. ABCD" style="padding: 10px; font-size: 1.2rem; text-transform: uppercase; width: 120px; text-align: center; border-radius: 8px; border: 1px solid #ccc;" maxlength="6">
         <button id="linkBtn" style="padding: 10px 20px; background: var(--c1); color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: bold;">Link Device</button>
       </div>
       <p id="linkStatus" style="margin-top: 10px; font-weight: bold; color: green;"></p>
@@ -298,16 +298,16 @@
   if (Pop.profile.read("studentId")) {
     linkInput.style.display = "none";
     linkBtn.style.display = "none";
-    linkStatus.textContent = "✅ Device is linked and syncing to Dashboard!";
+    linkStatus.textContent = "✅ This child is linked and syncing to the Dashboard!";
   }
   
   linkBtn.addEventListener("click", function(){
     var code = linkInput.value.trim().toUpperCase();
-    if (code.length !== 4) return;
+    if (code.length !== 4 && code.length !== 6) return; // child code, or a class code
     linkBtn.textContent = "Linking...";
     linkBtn.disabled = true;
     
-    Pop.progress.linkDevice(code, function(err, result) {
+    Pop.progress.linkDevice(code, function(err, data) {
       linkBtn.textContent = "Link Device";
       linkBtn.disabled = false;
       if (err) {
@@ -317,7 +317,9 @@
         linkInput.style.display = "none";
         linkBtn.style.display = "none";
         linkStatus.style.color = "green";
-        linkStatus.textContent = "✅ Device linked successfully!";
+        linkStatus.textContent = data && data.viaClass
+          ? "✅ Joined the class as " + (data.name || "this child") + "!"
+          : "✅ Linked successfully — this child's progress syncs now.";
       }
     });
   });

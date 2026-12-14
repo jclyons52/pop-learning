@@ -19,6 +19,8 @@ declare global {
     PopMathsCore?: any;
     // deno-lint-ignore no-explicit-any
     PopPlacement?: any;
+    // deno-lint-ignore no-explicit-any
+    PopTeacherCore?: any;
   }
   // deno-lint-ignore no-var no-explicit-any
   var Pop: any;
@@ -32,4 +34,6 @@ declare global {
   var PopMathsCore: any;
   // deno-lint-ignore no-var no-explicit-any
   var PopPlacement: any;
+  // deno-lint-ignore no-var no-explicit-any
+  var PopTeacherCore: any;
 }

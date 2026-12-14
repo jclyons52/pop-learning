@@ -161,6 +161,10 @@
       lsSet(CURRENT_KEY, p.id);
       applySavedVoice(); // each child can have their own voice
       applyTheme(); // …and their own look, from their band or an override
+      // A shared tablet: switching child switches which student the dashboard
+      // hears from, so hand the newly selected profile's own numbers over now
+      // rather than waiting for their next answer.
+      syncProgress();
       return p;
     },
     create: function (name, avatar, band, level) {
@@ -483,18 +487,45 @@
       return {};
     }
   }
+  /** One of the current learner's JSON parts, or null when it is missing or
+      unreadable. @param {string} part @returns {any} */
+  function readJsonPart(part) {
+    try {
+      return JSON.parse(readPart(part) || "null");
+    } catch (e) {
+      return null;
+    }
+  }
+  /** What the dashboard gets: this profile's own progress AND the numbers the
+      grown-up pages read from (activity, streak, seconds played, band, stage
+      pins). One request per change, so a shared tablet's second child can never
+      push the first child's mirror over the top of their own record.
+      @returns {any} */
+  function syncBody(progress) {
+    var prof = currentProfile();
+    var streak = readJsonPart("streak");
+    return {
+      progress: progress || loadProgress(),
+      activity: readJsonPart("activity") || {},
+      time: readJsonPart("time") || {},
+      overrides: readJsonPart("overrides") || {},
+      streak: streak && typeof streak === "object" ? streak : null,
+      level: prof ? prof.level : null,
+    };
+  }
+  /** @param {any} [p] the progress map just written */
   function syncProgress(p) {
     if (!navigator.onLine) return;
     var studentId = readPart("studentId");
     if (!studentId) return; // Only sync if linked to a dashboard!
 
-    fetch("/api/progress", {
+    fetch("/api/sync", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         "X-Student-ID": studentId,
       },
-      body: JSON.stringify(p),
+      body: JSON.stringify(syncBody(p)),
     }).catch(function () {});
   }
 
@@ -509,10 +540,14 @@
   armOnlineResync();
 
   function linkDevice(code, callback) {
+    var prof = currentProfile();
     fetch("/api/link", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ code: code }),
+      // A class code needs a name to put on the teacher's list; the profile's
+      // own name is what the child is called on this device, so it is the
+      // honest default. A four-letter personal code ignores it.
+      body: JSON.stringify({ code: code, name: prof ? prof.name : "" }),
     })
       .then(function (res) {
         if (!res.ok) throw new Error("Invalid link code");
@@ -965,6 +1000,55 @@
     }
     bump(); // opening counts as a touch
     document.addEventListener("click", bump, true);
+
+    /* ---------- time played today (the honest minute count) ----------
+       Activity counts taps, which is not minutes: a child can tap forty times
+       in a minute or sit thinking for three. The grown-up pages report minutes,
+       so this counts the seconds the page is actually VISIBLE and writes them
+       under the profile's own `time` part. Sampling keeps it cheap (a timer
+       every 5 s adds nothing while the tab is hidden); the flush happens every
+       15 s and whenever the tab is hidden, so a closed tablet loses at most a
+       few seconds. Two weeks are kept — the report's window. */
+    var SAMPLE_MS = 5000;
+    var FLUSH_SECS = 15;
+    var KEEP_DAYS = 14;
+    var SYNC_EVERY_MS = 60000; // at most one extra sync a minute for the minutes
+    var pending = 0, lastSync = 0;
+    function flush() {
+      if (pending <= 0) return;
+      try {
+        var t = readJsonPart("time");
+        if (!t || typeof t !== "object") t = {};
+        var key = today();
+        t[key] = (Number(t[key]) || 0) + pending;
+        pending = 0;
+        var keys = Object.keys(t).sort();
+        while (keys.length > KEEP_DAYS) {
+          var oldest = keys.shift();
+          if (oldest) delete t[oldest];
+        }
+        writePart("time", JSON.stringify(t));
+        // Minutes are the one number a grown-up watches while the child plays,
+        // so hand them over as we go — but no more than once a minute, or a
+        // long session would post on every 15-second flush.
+        if (Date.now() - lastSync > SYNC_EVERY_MS) {
+          lastSync = Date.now();
+          syncProgress(loadProgress());
+        }
+      } catch (e) {}
+    }
+    function visible() {
+      return !document.visibilityState || document.visibilityState !== "hidden";
+    }
+    setInterval(function () {
+      if (!visible()) return;
+      pending += SAMPLE_MS / 1000;
+      if (pending >= FLUSH_SECS) flush();
+    }, SAMPLE_MS);
+    document.addEventListener("visibilitychange", function () {
+      if (!visible()) flush();
+    });
+    window.addEventListener("pagehide", flush);
   })();
 
   global.Pop = {
