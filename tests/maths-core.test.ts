@@ -419,6 +419,23 @@ Deno.test("tables and fraction fact keys recur in a 200-question run", () => {
   assert.ok(fr.size >= 10 && fr.size <= 120, "fraction facts drawn: " + fr.size);
 });
 
+Deno.test("timetable: which bus is first is not always the same bus", () => {
+  // A hard-coded answer would let a child learn "first = Bus A" without reading
+  // the timetable, and would poison that skill's mastery signal.
+  const rng = C.rngFrom("first-bus");
+  const picks = new Set<string>();
+  for (let i = 0; i < 80; i++) {
+    const q = M.moneyTimeQuestion(rng);
+    if (q.kind !== "timetable" || !/^Bus /.test(q.answer)) continue;
+    picks.add(q.answer);
+    const t = q.timetable;
+    const lastStop = t.rows.map((row: any) => ({ label: row.label, at: toMins(row.times[2]) }));
+    const earliest = lastStop.reduce((a: any, b: any) => (b.at < a.at ? b : a));
+    assert.equal(earliest.label, q.answer);
+  }
+  assert.ok(picks.size >= 2, "the first bus should vary between draws, always got one of: " + [...picks]);
+});
+
 /* ---------------- the 12 <-> 24-hour rule, hour by hour ---------------- */
 
 Deno.test("clockRule is true and complete at every hour, including noon and midnight", () => {

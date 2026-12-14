@@ -600,7 +600,9 @@
     var starts = shuffled(rng, [0, 5, 10, 15, 20, 25]).slice(0, 4).sort(function (a, b) {
       return a - b;
     });
-    var labels = ["Bus A", "Bus B", "Bus C", "Bus D"];
+    // The names are shuffled, so "which bus gets there first" cannot be learned
+    // as "always Bus A": rows[0] is the earliest departure under a random name.
+    var labels = shuffled(rng, ["Bus A", "Bus B", "Bus C", "Bus D"]);
     var rows = starts.map(function (off, r) {
       return {
         label: labels[r],

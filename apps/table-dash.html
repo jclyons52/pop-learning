@@ -208,7 +208,11 @@
       b.addEventListener("click", function(){ choose(i, b); });
       optionsEl.appendChild(b);
     });
-    hint.textContent = "Tap the answer — or press 1, 2, 3 or 4";
+    // mode-aware: the sprint has a clock, so say so on screen (a child playing
+    // with the sound off would otherwise never be told the round is timed)
+    hint.textContent = mode === "sprint"
+      ? "Sprint: answer as many as you can in 60 seconds."
+      : "Tap the answer — or press 1, 2, 3 or 4";
     updateHud();
     Pop.speak(sayText(q.prompt));
   }
@@ -268,9 +272,6 @@
     score = 0; roundRight = 0; sprintLeft = SPRINT;
     scoreEl.textContent = "⭐ 0";
     modeBtn.textContent = mode === "sprint" ? "Sprint 60s" : "Practice";
-    hint.textContent = mode === "sprint"
-      ? "Sprint: answer as many as you can in 60 seconds."
-      : "Tap the answer — or press 1, 2, 3 or 4";
     if(mode === "sprint"){
       timer = setInterval(function(){
         sprintLeft--;
