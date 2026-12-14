@@ -128,10 +128,14 @@
   var FALLBACK = "y34";           // the band whose pack a younger reader borrows
 
   /* decoy tiles: a part from the same family as the one being taught, so a
-     wrong build is a real choice rather than an obviously silly one */
+     wrong build is a real choice rather than an obviously silly one.
+     "tion" is deliberately absent: the -tion words here are taught as base +
+     "ion" (protect + ion), so a "tion" tile invites protect + tion, which reads
+     right on screen ("protect + tion") but joins to "protecttion" — a trap, not
+     a discrimination a nine-year-old should have to unpick. */
   var POOL = {
     prefix: ["un","dis","mis","re","pre","in","over","sub"],
-    suffix: ["tion","ion","ment","ness","able","ful","less","ing","ly","ed"],
+    suffix: ["ment","ness","able","ful","less","ing","ly","ed","ist","ive"],
     root: ["tele","graph","port","bio","photo","auto","scope","trans","logy","sphere","im","ex"]
   };
 
@@ -152,10 +156,25 @@
     return "root";
   }
 
+  /** A decoy is only a decoy if tapping it can never spell the answer. For the
+      -tion set the parts are base + "ion" and the word is base + "tion", so a
+      plain "tion" tile would spell the target word — that tap must not be a
+      wrong answer, and the simplest fix is to never offer it. */
+  function spellsTheWord(item, candidate){
+    var i;
+    for(i = 0; i < item.parts.length; i++){
+      var swapped = item.parts.slice();
+      swapped[i] = candidate;
+      if(swapped.join("") === item.word) return true;
+    }
+    return false;
+  }
+
   function decoys(item){
     var pool = POOL[familyOf(item.set)], out = [], i;
     for(i = 0; i < pool.length; i++){
       if(item.parts.indexOf(pool[i]) > -1) continue;
+      if(spellsTheWord(item, pool[i])) continue;
       out.push(pool[i]);
       if(out.length === 2) break;
     }
@@ -165,8 +184,8 @@
 
   function buildTiles(item){
     var list = [], i;
-    for(i = 0; i < item.parts.length; i++) list.push({ text:item.parts[i], partIndex:i });
-    decoys(item).forEach(function(d){ list.push({ text:d, partIndex:null }); });
+    for(i = 0; i < item.parts.length; i++) list.push({ text:item.parts[i] });
+    decoys(item).forEach(function(d){ list.push({ text:d }); });
     return Pop.shuffle(list);
   }
 
@@ -231,10 +250,10 @@
   function check(){
     var item = current();
     var said = placed.map(function(k){ return tiles[k].text; }).join("");
-    // the tiles are shuffled, so the order test is on the PART each tile carries
-    var ordered = placed.map(function(k){ return tiles[k].partIndex; }).join(",") ===
-      item.parts.map(function(_, i){ return i; }).join(",");
-    var right = ordered && said === item.word;
+    // the word itself is the test: tapping the parts in the wrong order builds a
+    // different string, and tapping a decoy that happens to spell the word right
+    // is still the word right
+    var right = said === item.word;
     // the first completed build is the attempt that counts, as in Story Pop
     if(!recorded){ recorded = true; Pop.progress.record(GID, item.word, right); }
 
