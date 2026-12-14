@@ -115,6 +115,37 @@
 
     <div id="progress-root"></div>
 
+    <!-- starting level: what the screener decided, and how to redo it -->
+    <style>
+      .place-body{ display:flex; flex-direction:column; gap:10px; }
+      .place-row{ background:var(--paper); border-radius:18px; padding:11px 14px; box-shadow:0 2px 0 var(--shadow); }
+      .place-line{ margin:0; font-size:.95rem; font-weight:700; color:var(--ink); }
+      .place-line span{ font-weight:600; color:var(--ink-soft); }
+      .place-why{ display:block; margin-top:6px; font-size:.85rem; font-weight:500; color:var(--ink-soft); line-height:1.35; }
+      .place-actions{ display:flex; gap:10px; flex-wrap:wrap; margin-top:14px; }
+      .place-btn{
+        display:inline-flex; align-items:center; gap:8px; text-decoration:none; border:none; cursor:pointer;
+        font-family:var(--font); font-weight:700; font-size:.9rem; color:var(--ink); text-align:center;
+        background:#fff; border-radius:999px; padding:10px 18px; box-shadow:0 2px 0 var(--shadow);
+      }
+      .place-btn:active{ transform:translateY(2px); box-shadow:0 0 0 var(--shadow); }
+      .place-btn.primary{ background:var(--pop); color:#fff; box-shadow:0 2px 0 rgba(0,0,0,.22); }
+      .place-btn[hidden]{ display:none; }
+    </style>
+    <section class="panel" id="placementPanel">
+      <h2>🎯 Starting level</h2>
+      <p class="sub">
+        The level check asks a dozen quick questions, one at a time — no timer, no score — and sets the age band
+        and starting stage from the answers. Prefer to do it yourself? The age band and the stage steppers below
+        override anything it decides.
+      </p>
+      <div class="place-body" id="placeBody"></div>
+      <div class="place-actions">
+        <a class="place-btn primary" id="placeRun" href="placement.html">Run the level check</a>
+        <button class="place-btn" id="placeClear" type="button" hidden>Clear the starting stage</button>
+      </div>
+    </section>
+
     <!-- daily learning plan -->
     <style>
       .stage-row{ display:flex; gap:14px; flex-wrap:wrap; margin-top:6px; }
@@ -418,7 +449,9 @@
     var p = P.create(name, newAvatar, Number(bandIn.value));
     if(!p){ say("Couldn't add that profile — try another name."); return; }
     Pop.profile.select(p.id); // the child who was just added is the one in view
-    location.reload();
+    // …and offer the level check straight away, so nobody has to guess a stage.
+    // The screener's "Not now" comes back here.
+    location.href = "placement.html?new=1";
   });
   nameIn.addEventListener("keydown", function(e){ if(e.key === "Enter") addBtn.click(); });
 })();
@@ -491,6 +524,77 @@
   }
   renderBands();
   refresh();
+})();
+</script>
+<script>
+(function(){
+  "use strict";
+  /* ---- starting level: what the level check decided, and how to redo it ---- */
+  var panel = document.getElementById("placementPanel"),
+      body = document.getElementById("placeBody"),
+      clearBtn = document.getElementById("placeClear"),
+      runLink = document.getElementById("placeRun");
+  if(!panel || !body) return;
+  if(!window.Pop || !Pop.plan || !Pop.plan.placement){ panel.style.display = "none"; return; }
+
+  function el(tag, cls, text){
+    var n = document.createElement(tag);
+    if(cls) n.className = cls;
+    if(text != null) n.textContent = text;
+    return n;
+  }
+  var MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  function prettyDate(iso){
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ""));
+    if(!m) return "";
+    return Number(m[3]) + " " + (MONTHS[Number(m[2]) - 1] || "") + " " + m[1];
+  }
+
+  var rec = Pop.plan.placement();
+  var bi = Pop.plan.bandInfo ? Pop.plan.bandInfo() : null;
+  var info = Pop.plan.stageInfo ? Pop.plan.stageInfo() : null;
+
+  var head = el("div", "place-row");
+  if(rec){
+    var when = prettyDate(rec.at);
+    head.appendChild(el("p", "place-line", "Checked" + (when ? " on " + when : "") +
+      (bi ? " · " + bi.label + ", " + bi.steps + " steps a day" : "")));
+  } else {
+    head.appendChild(el("p", "place-line", "No level check yet — the plan starts on Foundation and paces itself."));
+    head.appendChild(el("p", "place-why",
+      "Running it takes about two minutes and sets the age band and starting stage in one go."));
+  }
+  body.appendChild(head);
+
+  [["📖 Reading", "reading"], ["🔢 Numbers", "numbers"]].forEach(function(pair){
+    var label = pair[0], track = pair[1];
+    var tr = rec && rec.tracks ? rec.tracks[track] : null;
+    if(!tr) return;
+    var now = info && info[track] ? info[track] : null;
+    var row = el("div", "place-row");
+    var line = el("p", "place-line");
+    line.appendChild(document.createTextNode(label + " "));
+    line.appendChild(el("span", null,
+      (now ? "· " + now.bandLabel + " · stage " + (now.index + 1) + " of " + now.count + " — " + now.name : "")
+    ));
+    row.appendChild(line);
+    if(tr.reason) row.appendChild(el("p", "place-why", tr.reason));
+    // a grown-up's own nudge beats the placement, so say so rather than
+    // showing a result that is no longer what the child gets
+    if(now && !now.auto && now.index !== tr.stage){
+      row.appendChild(el("p", "place-why", "Changed by you since the check — that's the stage being used."));
+    }
+    body.appendChild(row);
+  });
+
+  if(rec) clearBtn.hidden = false;
+  if(runLink) runLink.textContent = rec ? "↺ Run it again" : "Find their level";
+  clearBtn.addEventListener("click", function(){
+    var who = (Pop.profile && Pop.profile.current) ? Pop.profile.current().name : "this child";
+    if(!window.confirm("Clear the starting stage for " + who + "? The age band stays; the plan goes back to pacing itself.")) return;
+    Pop.plan.clearPlacement();
+    location.reload();
+  });
 })();
 </script>
 <script>

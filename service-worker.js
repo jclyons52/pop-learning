@@ -6,7 +6,7 @@ var VERSION = "pop-v16";
 // ASSETS_HASH is a digest of every precached file, written by `deno task stamp`.
 // Because the cache name includes it, the cache busts automatically whenever
 // any asset changes — CI fails if this is stale (see scripts/validate.ts).
-var ASSETS_HASH = "d8c878393c";
+var ASSETS_HASH = "258549edd0";
 var CACHE = "pop-cache-" + VERSION + "-" + ASSETS_HASH;
 
 // All paths are relative to this script (the repo root).
@@ -14,6 +14,7 @@ var PRECACHE = [
   "./",
   "index.html",
   "parent.html",
+  "placement.html",
   "manifest.webmanifest",
   "shared/pop.css",
   "shared/profile-core.js",
@@ -24,6 +25,7 @@ var PRECACHE = [
   "shared/content.js",
   "shared/plan-core.js",
   "shared/maths-core.js",
+  "shared/placement.js",
   "shared/plan.js",
   "sounds/manifest.json",
   // Content packs: cached as bytes for every band (offline-first is the

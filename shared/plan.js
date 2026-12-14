@@ -125,6 +125,67 @@
       numbers: Core.stageInfoFor("numbers", s.progress, s.activity, s.overrides, s.today, b),
     };
   }
+  /* ---------- level placement (the screener's result) ----------
+     shared/placement.js works out where a child reads and counts; this is the
+     only place that writes that answer down, because it touches the profile's
+     band (plan-core vocabulary) and its stage pins (the same overrides the
+     grown-up steppers use). `placement` records what was decided, so the
+     Grown-up Corner can show it later instead of asking the child again. */
+  function ladders() {
+    var out = { reading: {}, numbers: {} };
+    Core.BAND_KEYS.forEach(function (k) {
+      out.reading[k] = Core.trackStages(k, "reading").length;
+      out.numbers[k] = Core.trackStages(k, "numbers").length;
+    });
+    return out;
+  }
+  /** The last placement result for this learner, or null. */
+  function placement() {
+    var p = load("placement", null);
+    return p && typeof p === "object" ? p : null;
+  }
+  /** Write a screener result: band, a stage pin per track, and the words that
+      explain it. A result that starts a track at its first stage is left
+      unpinned — auto already starts there and will pace the child forward,
+      whereas a pin would freeze them at that stage forever.
+      @param {any[]} results track results from PopPlacement.result
+      @returns {any} the record written (also the shape placement() returns) */
+  function applyPlacement(results) {
+    var P = /** @type {any} */ (global.PopPlacement);
+    if (!P || !results || !results.length) return null;
+    var pooled = P.pool(results, ladders());
+    if (!pooled) return null;
+    setBand(pooled.band); // clears the old pins and the cached plan too
+    var rec = { at: today(), band: pooled.band, bandLabel: Core.bandInfo(pooled.band).label, tracks: {} };
+    results.forEach(function (r) {
+      if (!r || !r.track) return;
+      var stage = pooled.stages[r.track];
+      if (stage == null) return;
+      rec.tracks[r.track] = {
+        band: r.band,
+        bandLabel: r.bandLabel,
+        stage: stage,
+        verdict: r.verdict,
+        asked: r.asked,
+        reason: r.reason,
+      };
+      if (stage > 0) {
+        var o = overrides();
+        o[r.track] = stage;
+        put("overrides", o);
+      }
+    });
+    put("placement", rec);
+    put("plan", {});
+    return rec;
+  }
+  /** Forget the placement and hand pacing back to the app. */
+  function clearPlacement() {
+    if (Pop.profile && Pop.profile.drop) Pop.profile.drop("placement");
+    setStage("reading", null);
+    setStage("numbers", null);
+    return null;
+  }
   /* The band and its session length, for the plan card and the grown-up picker. */
   function bandInfo() {
     return Core.bandInfo(band());
@@ -168,6 +229,9 @@
     bandInfo: bandInfo,
     bands: bands,
     setBand: setBand,
+    placement: placement,
+    applyPlacement: applyPlacement,
+    clearPlacement: clearPlacement,
     stepsPerDay: function () {
       return Core.stepsFor(band());
     },

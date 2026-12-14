@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>Find your level · Pop Learning</title>
+<meta name="description" content="Twelve quick questions, one at a time, to work out which level to start Pop Learning on." />
+<link rel="stylesheet" href="shared/pop.css" />
+<style>
+  /* One question at a time, big buttons, no timer. Sized so a 360x640 phone
+     shows a whole question — prompt, three answers and the way out — without
+     scrolling. */
+  .screener{
+    width:min(96vw, 620px); margin:clamp(8px,2vh,20px) auto 0;
+    padding:0 clamp(12px,4vw,18px) calc(20px + env(safe-area-inset-bottom));
+  }
+  .quit{
+    display:inline-flex; align-items:center; min-height:44px;
+    text-decoration:none; font-weight:700; font-size:.9rem; color:var(--ink-soft);
+    background:#fff; border-radius:999px; padding:9px 16px; box-shadow:0 2px 0 var(--shadow);
+  }
+  /* the brand is this page's own: pop.css only styles it inside .brand h1/.home */
+  .brand{ font-weight:800; font-size:1.15rem; letter-spacing:.4px; color:var(--ink); text-decoration:none; }
+  .brand span{ color:var(--pop); }
+  .sheet{
+    background:#fff; border-radius:26px; padding:clamp(16px,5vw,26px);
+    box-shadow:0 6px 0 var(--shadow), 0 16px 30px rgba(43,36,64,.12);
+  }
+  .sheet[hidden]{ display:none; }
+  .eyebrow{
+    margin:0 0 6px; font-size:.74rem; font-weight:700; letter-spacing:.08em;
+    text-transform:uppercase; color:var(--pop);
+  }
+  h1{ margin:0 0 10px; font-size:clamp(1.5rem,6.4vw,2.1rem); line-height:1.15; }
+  .lede{ margin:0 0 16px; color:var(--ink-soft); font-weight:500; font-size:clamp(.95rem,3.8vw,1.05rem); line-height:1.4; }
+  /* one line per track that ran: two sentences in a paragraph read as a stutter,
+     two short lines read as a result */
+  .reasons{ margin:0 0 8px; display:flex; flex-direction:column; gap:5px; }
+  .reasons span{ color:var(--ink-soft); font-weight:500; font-size:clamp(.95rem,3.8vw,1.05rem); line-height:1.4; }
+  .cta{ display:flex; flex-direction:column; gap:10px; }
+  .big{
+    display:flex; align-items:center; justify-content:center; gap:10px;
+    width:100%; min-height:60px; border:none; cursor:pointer; text-decoration:none;
+    font-family:var(--font); font-weight:700; font-size:clamp(1.1rem,4.8vw,1.3rem);
+    border-radius:20px; padding:14px 18px; transition:transform .08s ease, box-shadow .08s ease;
+  }
+  .big.primary{ background:linear-gradient(135deg,#FA5252,#FF922B); color:#fff; box-shadow:0 5px 0 #C43B3B; }
+  .big.primary:active{ transform:translateY(5px); box-shadow:0 0 0 #C43B3B; }
+  .big.ghost{ background:var(--paper); color:var(--ink); box-shadow:0 3px 0 var(--shadow); }
+  .big.ghost:active{ transform:translateY(3px); box-shadow:0 0 0 var(--shadow); }
+  .big:focus-visible{ outline:4px solid #4DABF7; outline-offset:3px; }
+  .escape{ margin:16px 0 0; text-align:center; }
+  .link{
+    border:none; background:none; cursor:pointer; font-family:var(--font); font-weight:600;
+    font-size:.9rem; color:var(--ink-soft); text-decoration:underline; padding:8px;
+  }
+  .link:focus-visible{ outline:3px solid #4DABF7; outline-offset:2px; border-radius:6px; }
+
+  /* ---------- the question ---------- */
+  .pbar{ height:10px; border-radius:999px; background:#F1E7D6; overflow:hidden; margin-bottom:16px; }
+  .pbar i{ display:block; height:100%; width:0; border-radius:999px; background:linear-gradient(90deg,#FA5252,#FF922B); transition:width .25s ease; }
+  .ask{
+    margin:0 0 clamp(14px,3vh,22px); font-size:clamp(1.35rem,6.6vw,2rem); font-weight:700;
+    line-height:1.25; min-height:2.5em;
+  }
+  .options{ display:flex; flex-direction:column; gap:clamp(8px,1.6vh,12px); }
+  .option{
+    width:100%; min-height:62px; border:none; cursor:pointer; font-family:var(--font);
+    font-weight:700; font-size:clamp(1.1rem,5.4vw,1.45rem); color:var(--ink);
+    background:var(--paper); border-radius:18px; box-shadow:0 3px 0 var(--shadow);
+    padding:12px 16px; transition:transform .08s ease, box-shadow .08s ease, background .12s ease;
+  }
+  .option:active{ transform:translateY(3px); box-shadow:0 0 0 var(--shadow); }
+  .option:focus-visible{ outline:4px solid #4DABF7; outline-offset:3px; }
+  .option.chosen{ background:#FFE8A3; box-shadow:0 0 0 var(--shadow); transform:translateY(3px); }
+  .quiznote{ margin:12px 0 0; font-size:.82rem; font-weight:600; color:var(--ink-soft); text-align:center; }
+</style>
+</head>
+<body>
+  <div class="topbar">
+    <a class="brand" href="index.html">Pop&nbsp;<span>Learning</span></a>
+    <a class="quit" id="quitLink" href="index.html">Not now ✕</a>
+  </div>
+
+  <main class="screener">
+    <!-- 1) welcome -->
+    <section class="sheet" id="intro">
+      <p class="eyebrow">Find your level</p>
+      <h1 id="introTitle">Let's find where you are</h1>
+      <p class="lede">A few quick questions — twelve at most. No timer, no score. Just tap the answer you think is right.</p>
+      <div class="cta">
+        <button class="big primary" id="startBtn" type="button">Start ▸</button>
+        <button class="big ghost" id="skipReadingBtn" type="button">Skip the words — just numbers</button>
+      </div>
+      <p class="escape"><button class="link" id="escapeBtn" type="button">Just start me somewhere</button></p>
+    </section>
+
+    <!-- 2) one question -->
+    <section class="sheet" id="quiz" hidden>
+      <div class="pbar"><i id="progressBar"></i></div>
+      <p class="ask" id="ask" aria-live="polite"></p>
+      <div class="options" id="options"></div>
+      <p class="quiznote" id="quiznote"></p>
+      <p class="escape"><button class="link" id="escapeBtn2" type="button">Just start me somewhere</button></p>
+    </section>
+
+    <!-- 3) between the two tracks -->
+    <section class="sheet" id="between" hidden>
+      <p class="eyebrow">Halfway</p>
+      <h1 id="betweenTitle">Nice work!</h1>
+      <p class="lede" id="betweenText">Now a few number questions.</p>
+      <div class="cta">
+        <button class="big primary" id="nextTrackBtn" type="button">Numbers ▸</button>
+        <button class="big ghost" id="skipNextBtn" type="button">Skip the numbers</button>
+      </div>
+    </section>
+
+    <!-- 4) the answer -->
+    <section class="sheet" id="done" hidden>
+      <p class="eyebrow">All done 🎉</p>
+      <h1 id="doneTitle"></h1>
+      <p class="reasons" id="doneReason"></p>
+      <p class="lede" id="doneDetail"></p>
+      <div class="cta">
+        <a class="big primary" id="playBtn" href="index.html">Start playing ▸</a>
+        <button class="big ghost" id="againBtn" type="button">Do it again</button>
+      </div>
+      <p class="escape"><button class="link" id="escapeBtn3" type="button">Just start me somewhere</button></p>
+    </section>
+  </main>
+
+<script src="shared/profile-core.js"></script>
+<script src="shared/pop.js"></script>
+<script src="shared/plan-core.js"></script>
+<script src="shared/placement.js"></script>
+<script src="shared/plan.js"></script>
+<script>
+(function(){
+  "use strict";
+  var P = window.PopPlacement;
+  var fresh = /(?:^|[?&])new=1(?:&|$)/.test(location.search); // arrived from "Add a child"
+  var $ = function(id){ return document.getElementById(id); };
+  var BACK = fresh ? "parent.html" : "index.html"; // where "not now" goes
+
+  var track = "reading";
+  var histories = { reading: [], numbers: [] };
+  var results = [];
+
+  function show(id){
+    ["intro", "quiz", "between", "done"].forEach(function(k){ $(k).hidden = k !== id; });
+    window.scrollTo(0, 0);
+  }
+
+  /* ---------- welcome ---------- */
+  (function init(){
+    if(window.Pop && Pop.cancel) Pop.cancel(); // no stray speech from another page
+    $("quitLink").href = BACK;
+    var who = (window.Pop && Pop.profile) ? Pop.profile.current() : null;
+    var name = who ? who.name : "";
+    if(fresh && name){
+      $("introTitle").textContent = "Let's find " + name + "'s level";
+    }
+    // "Start" begins with reading; the numbers track is offered after it
+    $("startBtn").addEventListener("click", function(){ startTrack("reading"); });
+    $("skipReadingBtn").addEventListener("click", function(){ startTrack("numbers"); });
+    $("nextTrackBtn").addEventListener("click", function(){ startTrack("numbers"); });
+    $("skipNextBtn").addEventListener("click", function(){ finish(); });
+    $("againBtn").addEventListener("click", function(){
+      histories = { reading: [], numbers: [] };
+      results = [];
+      startTrack("reading");
+    });
+    ["escapeBtn", "escapeBtn2", "escapeBtn3"].forEach(function(id){
+      $(id).addEventListener("click", justStart);
+    });
+  })();
+
+  /* Never blocks play: keep whatever level the profile already has and go.
+     A grown-up can run this again from the Grown-up Corner. */
+  function justStart(){
+    location.href = "index.html";
+  }
+
+  /* ---------- the tracks ---------- */
+  function startTrack(which){
+    track = which;
+    show("quiz");
+    ask();
+  }
+  function ask(){
+    var q = P.next(P.DEFAULT_BANKS, track, histories[track]);
+    if(!q){ return endTrack(); }
+    var asked = q.asked;
+    // 1 of 12 already shows a sliver of bar, so the first tap never looks stuck
+    $("progressBar").style.width = Math.round(((asked + 1) / q.cap) * 100) + "%";
+    $("quiznote").textContent = "Question " + (asked + 1) + " of up to " + q.cap +
+      (track === "numbers" ? " · numbers" : " · words");
+    $("ask").textContent = q.item.ask;
+    var box = $("options");
+    box.innerHTML = "";
+    q.item.options.forEach(function(label, i){
+      var b = Pop.el("button", { "class": "option", type: "button", text: label });
+      b.setAttribute("aria-label", label);
+      b.addEventListener("click", function(){ answer(q, i, b); });
+      box.appendChild(b);
+    });
+    var first = box.querySelector(".option");
+    if(first) first.focus();
+  }
+  function answer(q, picked, button){
+    // Nothing is marked right or wrong: this is a placement, not a test, and a
+    // child who sees red crosses stops trying. The tap itself is the feedback.
+    var correct = picked === q.item.answer;
+    var box = $("options");
+    Array.prototype.forEach.call(box.querySelectorAll(".option"), function(b){
+      b.disabled = true;
+    });
+    button.classList.add("chosen");
+    histories[track].push({ band: q.band, id: q.item.id, correct: correct });
+    setTimeout(ask, 320);
+  }
+  function endTrack(){
+    var r = P.result(P.DEFAULT_BANKS, track, histories[track]);
+    if(r.asked) results.push(r);
+    if(track === "reading" && !histories.numbers.length){
+      show("between");
+      return;
+    }
+    finish();
+  }
+
+  /* ---------- the answer, written down ---------- */
+  function finish(){
+    if(!results.length){ return show("intro"); } // nothing answered: nothing to save
+    var rec = null;
+    if(window.Pop && Pop.plan && Pop.plan.applyPlacement) rec = Pop.plan.applyPlacement(results);
+    if(!rec){ return show("intro"); }
+    var bi = (window.PopPlanCore && PopPlanCore.bandInfo) ? PopPlanCore.bandInfo(rec.band) : null;
+    $("doneTitle").textContent = "You're on " + (bi ? bi.label : rec.bandLabel) + " 🎉";
+    // the plain-English reason, one line per track that actually ran
+    var reasons = $("doneReason");
+    reasons.innerHTML = "";
+    [["📖", "reading"], ["🔢", "numbers"]].forEach(function(pair){
+      var tr = rec.tracks[pair[1]];
+      if(!tr || !tr.reason) return;
+      reasons.appendChild(Pop.el("span", { text: pair[0] + " " + tr.reason }));
+    });
+    $("doneDetail").textContent = bi
+      ? "Your daily plan will be " + bi.steps + " steps, about " + bi.minutes + " minutes. You can change any of this in the Grown-up Corner."
+      : "You can change any of this in the Grown-up Corner.";
+    // the escape is pointless once the level is saved
+    $("escapeBtn3").parentNode.hidden = true;
+    show("done");
+    if(window.Pop && Pop.sparkle) Pop.sparkle($("done"));
+  }
+})();
+</script>
+</body>
+</html>

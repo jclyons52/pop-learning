@@ -117,6 +117,32 @@
   .ios-hint{ font-size:.85rem; max-width:30rem; margin:0 auto; line-height:1.35; }
   .credit{ font-size:.8rem; margin-top:10px; }
 
+  /* ---------- find my level (new device only) ---------- */
+  .find{ width:min(96vw, 960px); margin:clamp(14px,3vh,24px) auto 0; padding:0 18px; }
+  .find[hidden]{ display:none; }
+  .find-card{
+    display:flex; align-items:center; gap:14px; text-decoration:none; color:var(--ink);
+    background:linear-gradient(135deg,#FFF3BF,#FFE3A3); border-radius:26px;
+    padding:16px 18px; box-shadow:0 5px 0 #E8CE86, 0 14px 26px rgba(43,36,64,.12);
+    transition:transform .08s ease, box-shadow .08s ease;
+  }
+  .find-card:active{ transform:translateY(5px); box-shadow:0 0 0 #E8CE86; }
+  .find-card:focus-visible{ outline:4px solid var(--ink); outline-offset:4px; }
+  .find-ico{ flex:0 0 auto; font-size:clamp(1.8rem,7vw,2.3rem); line-height:1; }
+  .find-text{ flex:1; min-width:0; display:flex; flex-direction:column; gap:3px; }
+  .find-text b{ font-size:clamp(1.05rem,4.6vw,1.3rem); }
+  .find-text span{ font-size:.85rem; font-weight:500; color:var(--ink-soft); line-height:1.3; }
+  .find-go{ flex:0 0 auto; font-weight:700; font-size:.95rem; color:var(--pop); white-space:nowrap; }
+  html[data-theme="studio"] .find-card{
+    background:#fff; border:1px solid var(--line); border-left:3px solid var(--accent);
+    border-radius:10px; box-shadow:none; padding:12px 14px;
+  }
+  html[data-theme="studio"] .find-card:active{ transform:none; }
+  html[data-theme="studio"] .find-ico{ display:none; }
+  html[data-theme="studio"] .find-text b{ font-size:1rem; font-weight:600; }
+  html[data-theme="studio"] .find-text span{ font-size:.82rem; }
+  html[data-theme="studio"] .find-go{ font-size:.8rem; color:var(--accent); }
+
   /* ---------- top bar + hamburger menu ---------- */
   .topbar{
     position: sticky; top:0; z-index:60;
@@ -260,6 +286,19 @@
   <header class="hero">
     <p>Tap, listen, learn — little games for early readers 🦉</p>
   </header>
+
+  <!-- Offered until this profile has a level: a parent should not have to guess
+       which stage to pin. Hidden for anyone already playing. -->
+  <section class="find" id="findWrap" hidden>
+    <a class="find-card" href="placement.html" id="findCard">
+      <span class="find-ico">🎯</span>
+      <span class="find-text">
+        <b id="findTitle">New here? Find your level</b>
+        <span id="findNote">Twelve quick questions, about two minutes. Then the plan starts in the right place.</span>
+      </span>
+      <span class="find-go">Start →</span>
+    </a>
+  </section>
 
   <section class="who" id="whoWrap" hidden aria-label="Who's playing">
     <div class="who-card">
@@ -524,6 +563,7 @@
         renderWho();
         renderChrome();
         renderPlan();
+        renderFind();
         renderHub();
       });
       row.appendChild(chip);
@@ -533,6 +573,24 @@
 
   renderWho();
   renderPlan();
+  renderFind();
+
+  /* ----- find my level -----
+     Shown until this learner has either run the screener or played something:
+     a child mid-curriculum does not need a "new here?" card, and a grown-up can
+     always re-run the screener from the Grown-up Corner. */
+  function renderFind(){
+    var wrap = Pop.$("findWrap");
+    if(!wrap || !Pop.plan || !Pop.plan.placement) return;
+    var played = false;
+    if(Pop.progress && Pop.progress.all){
+      var all = Pop.progress.all() || {};
+      played = Object.keys(all).length > 0;
+    }
+    wrap.hidden = !!Pop.plan.placement() || played;
+    var title = Pop.$("findTitle"), who = Pop.profile ? Pop.profile.current() : null;
+    if(title && who) title.textContent = "New here, " + who.name + "? Find your level";
+  }
 
   /* ----- the hub: chrome copy + game tiles, per look ----- */
   function renderChrome(){

@@ -132,6 +132,7 @@ slugsOnDisk.forEach((slug) => {
 [
   "index.html",
   "parent.html",
+  "placement.html",
   "manifest.webmanifest",
   "shared/pop.css",
   "shared/profile-core.js",
@@ -141,6 +142,7 @@ slugsOnDisk.forEach((slug) => {
   "shared/data.js",
   "shared/content.js",
   "shared/plan-core.js",
+  "shared/placement.js",
   "shared/plan.js",
   "content/manifest.json",
 ]
@@ -204,6 +206,16 @@ const coreSrc = fs.readFileSync(new URL("../shared/plan-core.js", import.meta.ur
   .replace(/\/\/.*$/gm, "");
 ["Date.now", "new Date()", "localStorage", "sessionStorage", "document", "window"].forEach((banned) => {
   ok(!coreSrc.includes(banned), `shared/plan-core.js must stay pure but uses "${banned}"`);
+});
+
+/* ---------------- the level screener stays pure too ---------------- */
+// Same contract as plan-core: the placement walk is the answer history and
+// nothing else, so the same responses always give the same level, on any device.
+const placeSrc = fs.readFileSync(new URL("../shared/placement.js", import.meta.url), "utf8")
+  .replace(/\/\*[\s\S]*?\*\//g, "")
+  .replace(/\/\/.*$/gm, "");
+["Date.now", "new Date()", "localStorage", "sessionStorage", "document", "window"].forEach((banned) => {
+  ok(!placeSrc.includes(banned), `shared/placement.js must stay pure but uses "${banned}"`);
 });
 
 /* ---------------- service-worker hash guard (kills the stale-cache bug) ---------------- */
