@@ -284,9 +284,26 @@
 
   /* Chrome emoji get wrapped in <span class="pop-emoji"> so studio can drop
      them by CSS alone — no game page is edited to lose its 🔊 or 🏠. Game
-     artwork (.card, .label, .objrow, .choice …) is deliberately left alone. */
-  var HAS_EMOJI = /\p{Extended_Pictographic}/u;
-  var EMOJI_RUN = /(?:\p{Extended_Pictographic}|\uFE0F|\u200D)+/gu;
+     artwork (.card, .label, .objrow, .choice …) is deliberately left alone.
+
+     Unicode property escapes need Safari 13.4 / Chrome 80, and the rest of this
+     file is plain ES5 so older devices keep working. Both patterns are therefore
+     built at runtime and fall back to a surrogate-range regex when the engine
+     can't parse `\p{Extended_Pictographic}`. */
+  var HAS_EMOJI = (function () {
+    try {
+      return new RegExp("\\p{Extended_Pictographic}", "u");
+    } catch (e) {
+      return /[\uD83C-\uDBFF][\uDC00-\uDFFF]|[\u2600-\u27BF]|[\u2B00-\u2BFF]/;
+    }
+  })();
+  var EMOJI_RUN = (function () {
+    try {
+      return new RegExp("(?:\\p{Extended_Pictographic}|\\uFE0F|\\u200D)+", "gu");
+    } catch (e) {
+      return /(?:[\uD83C-\uDBFF][\uDC00-\uDFFF]|[\u2600-\u27BF]|[\u2B00-\u2BFF]|\uFE0F|\u200D)+/g;
+    }
+  })();
   var CHROME = ".controls, .topbar, .bottom, .tap-hint, .say";
 
   /** @param {Element|null|undefined} root */
@@ -335,7 +352,8 @@
     chromeWatcher = new MutationObserver(function (records) {
       for (var i = 0; i < records.length; i++) {
         var target = records[i].target;
-        var node = target && target.nodeType === 1 ? /** @type {Element} */ (target) : target?.parentElement;
+        if (!target) continue;
+        var node = target.nodeType === 1 ? /** @type {Element} */ (target) : target.parentElement;
         var host = node && typeof node.closest === "function" ? node.closest(CHROME) : null;
         if (host) wrapChromeEmoji(host);
       }
@@ -383,13 +401,31 @@
     hud.textContent = "Correct " + s.score + " · Accuracy " + (s.seen ? Math.round(s.acc * 100) + "%" : "—");
   }
 
+  /** @param {string} theme @returns {string} the browser-chrome tint for a look */
+  function themeMetaColour(theme) {
+    return theme === "studio" ? "#f4f4f2" : "#FA5252";
+  }
+  /** Keep the browser/status-bar tint in step with the look. The meta is created
+      here rather than in wirePWA so a studio page never gets the crayon red:
+      applyTheme runs first, and wirePWA's ensure() then finds it already there.
+      (manifest.webmanifest still pins its own theme_color — that is a separate
+      call for installed PWAs on platforms that read the manifest.) */
+  function setThemeColour(theme) {
+    if (!document.head) return;
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (!meta) {
+      document.head.appendChild(el("meta", { name: "theme-color", content: themeMetaColour(theme) }));
+      return;
+    }
+    meta.setAttribute("content", themeMetaColour(theme));
+  }
+
   /** Put the current learner's look on the page. One attribute plus the few
       things CSS can't reach on its own. @returns {string} the theme in force */
   function applyTheme() {
     var theme = currentTheme();
     document.documentElement.setAttribute("data-theme", theme);
-    var meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute("content", theme === "studio" ? "#f4f4f2" : "#FA5252");
+    setThemeColour(theme);
     if (theme === "studio") {
       chromeHosts().forEach(wrapChromeEmoji);
       watchChrome();
@@ -748,7 +784,7 @@
       return el("link", { rel: "manifest", href: new URL("manifest.webmanifest", ROOT).href });
     });
     ensure('meta[name="theme-color"]', function () {
-      return el("meta", { name: "theme-color", content: "#FA5252" });
+      return el("meta", { name: "theme-color", content: themeMetaColour(currentTheme()) });
     });
     ensure('link[rel="apple-touch-icon"]', function () {
       return el("link", { rel: "apple-touch-icon", href: new URL("icons/icon-180.png", ROOT).href });
