@@ -6,7 +6,7 @@ var VERSION = "pop-v16";
 // ASSETS_HASH is a digest of every precached file, written by `deno task stamp`.
 // Because the cache name includes it, the cache busts automatically whenever
 // any asset changes — CI fails if this is stale (see scripts/validate.ts).
-var ASSETS_HASH = "0000e9023e";
+var ASSETS_HASH = "49d20ffa0d";
 var CACHE = "pop-cache-" + VERSION + "-" + ASSETS_HASH;
 
 // All paths are relative to this script (the repo root).

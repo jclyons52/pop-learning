@@ -54,8 +54,8 @@ function valueOf(option: string): number {
 
 /** The rules every question has to satisfy, whatever game it came from. */
 function check(q: any, where: string) {
-  assert.equal(typeof q.expr, "string", where + ": key");
-  assert.ok(q.expr.length > 0, where + ": empty key");
+  assert.equal(typeof q.key, "string", where + ": key");
+  assert.ok(q.key.length > 0, where + ": empty key");
   assert.equal(typeof q.expr, "string", where + ": expr");
   assert.ok(q.expr.length > 0, where + ": empty expr");
   assert.equal(typeof q.prompt, "string", where + ": prompt");

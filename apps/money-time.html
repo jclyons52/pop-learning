@@ -113,8 +113,9 @@
       .replace(/−/g, " minus ")
       .replace(/=/g, " equals ")
       .replace(/:/g, " ")
-      .replace(/am/g, " A M")
-      .replace(/pm/g, " P M")
+      // the meridiem token only: a bare /am/ would turn "same" into "s A Me"
+      .replace(/\bam\b/g, " A M")
+      .replace(/\bpm\b/g, " P M")
       .replace(/\?/g, "");
   }
 
