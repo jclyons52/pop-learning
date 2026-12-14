@@ -418,10 +418,9 @@ async function main() {
       write(path.join(ROOT, "shared/data.js"), shimSource(readManifest(), packs));
     }
 
-    await fmt([
-      packPath,
-      ...(touched.includes(path.join(ROOT, MANIFEST)) ? [path.join(ROOT, MANIFEST)] : []),
-    ]);
+    // everything this run touched gets formatted, the generated shim included —
+    // `deno task packs` formats data.js too, and fmt:check compares against it
+    await fmt(touched.filter((f) => f.endsWith(".js") || f.endsWith(".json")));
 
     // prove it, over the whole tree, before claiming success
     const packs = diskPackFiles().map(loadPack);

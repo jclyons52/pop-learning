@@ -203,6 +203,48 @@ Deno.test("scaffolded placeholder text is decodable in the youngest band too", (
   });
 });
 
+Deno.test("insertItem adds a key the pack does not have yet", () => {
+  const src = [
+    "/* fixture pack */",
+    "(function (global) {",
+    '  "use strict";',
+    "  var r = global.PopContentPacks || (global.PopContentPacks = {});",
+    '  r["y34/reading"] = {',
+    "    sentences: [",
+    '      "A cat sat on a mat.",',
+    "    ],",
+    "  };",
+    "})(window);",
+    "",
+  ].join("\n");
+  const next = insertItem(src, "sightSets", ["mat", "A cat sat on a mat."]);
+  const win: any = {};
+  new Function("window", next)(win);
+  const pack = win.PopContentPacks["y34/reading"];
+  assert.equal(pack.sentences.length, 1, "the existing key is untouched");
+  assert.deepEqual(pack.sightSets, [["mat", "A cat sat on a mat."]]);
+});
+
+Deno.test("insertItem appends to an existing key without disturbing it", () => {
+  const src = [
+    "(function (global) {",
+    "  var r = global.PopContentPacks || (global.PopContentPacks = {});",
+    '  r["y34/reading"] = {',
+    "    sentences: [",
+    '      "A cat sat on a mat.",',
+    "    ],",
+    "  };",
+    "})(window);",
+    "",
+  ].join("\n");
+  const win: any = {};
+  new Function("window", insertItem(src, "sentences", "A dog ran to a hut."))(win);
+  const pack = win.PopContentPacks["y34/reading"];
+  assert.equal(pack.sentences.length, 2);
+  assert.ok(pack.sentences.includes("A cat sat on a mat."));
+  assert.ok(pack.sentences.includes("A dog ran to a hut."));
+});
+
 Deno.test("scaffolded items keep the pack loadable after insertion", () => {
   const rel = "content/y34/reading.js";
   const before = loadPack(rel);
