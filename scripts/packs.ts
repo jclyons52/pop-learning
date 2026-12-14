@@ -27,7 +27,56 @@ export const AREA_KEYS: Record<string, string[]> = {
   reading: ["sightSets", "sentences", "stories", "passages"],
   maths: ["numberWords", "countObjects", "shapes"],
   words: ["animals", "colors", "firstWords"],
+  spelling: ["morphology", "spellRules", "homophones", "proofread"],
 };
+
+/** Morpheme sets Word Builders teaches. A pack that invents a set is a content
+    bug, not a new feature — the four sets below are the brief's list. */
+export const MORPH_SETS = [
+  "un-",
+  "dis-",
+  "mis-",
+  "re-",
+  "pre-",
+  "-tion",
+  "-ment",
+  "-ness",
+  "-able",
+  "-ful",
+  "-less",
+  "tele-",
+  "graph",
+  "port",
+  "bio",
+];
+
+/** One id per spelling rule Spelling Rules teaches. The id is what the game
+    echoes after a wrong answer, so it is data, not a label. */
+export const SPELL_RULES = [
+  "doubling",
+  "dropE",
+  "ieBeforeE",
+  "eiAfterC",
+  "pluralIes",
+  "pluralVes",
+  "pluralOes",
+  "ableIble",
+];
+
+/** Homophone groups: every word a sentence may choose between. A pack item
+    must offer the WHOLE group, so "exactly one answer is right" is a real
+    three-way (or two-way) choice rather than a guess between two decoys. */
+export const HOMOPHONE_SETS: Record<string, string[]> = {
+  there: ["there", "their", "they're"],
+  to: ["to", "too", "two"],
+  your: ["your", "you're"],
+  its: ["its", "it's"],
+  practice: ["practice", "practise"],
+  bought: ["bought", "brought"],
+};
+
+/** What a Proofread sentence can get wrong. Also the label the game shows. */
+export const PROOF_KINDS = ["spelling", "homophone", "tense", "capital", "apostrophe"];
 
 /** Which school years each band's `passages` may be written for. A band that
     isn't listed here serves no passage texts at all: Story Pop's passage mode is
@@ -230,6 +279,16 @@ function textOf(key: string, data: any): string[] {
       // word count, the fixed question mix, and every answer's supporting
       // sentence quoted verbatim from the text.
       return [];
+    case "morphology":
+    case "spellRules":
+    case "homophones":
+    case "proofread":
+      // Spelling and word study is the point where a band stops being decoded
+      // and starts being *known*: "irresponsible", "photosynthesis" and
+      // "they're" are exactly the spellings the grapheme lists do not teach.
+      // Spelling is exempt from decodability on purpose; the rules that matter
+      // (a unique answer, the named rule, plausible decoys) are in shapeErrors().
+      return [];
     default:
       return [];
   }
@@ -266,12 +325,72 @@ function idsOf(key: string, data: any): string[] {
       return rows.map((s) => String(s.slug || ""));
     case "shapes":
       return rows.map((s) => String(s.name));
+    case "morphology":
+      return rows.map((r) => String(r.word));
+    case "spellRules":
+      // a rule can be asked many ways ("Which spelling is correct?"), so the
+      // answer word is the identity, not the prompt
+      return rows.map((r) => `${r.rule}/${r.right}`);
+    case "homophones":
+    case "proofread":
+      return rows.map((r) => String(r.sentence || ""));
     case "animals":
     case "colors":
     case "firstWords":
       return rows.map((r) => String(r[0]));
     default:
       return [];
+  }
+}
+
+/** Does `wrong` break exactly the rule `right` follows?
+    The unit test and the validator both use this, so a spelling item can prove
+    that at least one of its decoys is a slip of the rule the item claims to
+    teach — not just a different-looking word. Only the rules where the slip is
+    mechanical are covered: a tense or a spelling item's decoys are judged by a
+    human, so they only need to differ.
+    @param rule one of SPELL_RULES
+    @param right the correct spelling
+    @param wrong a decoy spelling */
+export function differByRule(rule: string, right: string, wrong: string): boolean {
+  const r = String(right).toLowerCase(), w = String(wrong).toLowerCase();
+  if (!r || !w || r === w) return false;
+  /** every spelling with one `ch` removed */
+  const withoutOne = (s: string, ch: string): string[] => {
+    const out: string[] = [];
+    for (let i = 0; i < s.length; i++) if (s[i] === ch) out.push(s.slice(0, i) + s.slice(i + 1));
+    return out;
+  };
+  /** w with its first ie/ei transposed */
+  const transposeEi = (s: string): string => {
+    const m = s.match(/ie|ei/);
+    if (!m || m.index == null) return s;
+    const swap = m[0] === "ie" ? "ei" : "ie";
+    return s.slice(0, m.index) + swap + s.slice(m.index + 2);
+  };
+  switch (rule) {
+    case "doubling": {
+      // the right spelling doubles a consonant; the slip drops one copy or adds a third
+      const pairs = r.match(/([bcdfgklmnprstvz])\1/g) || [];
+      return pairs.some((p) => w === r.replace(p, p[0]) || w === r.replace(p, p[0].repeat(3)));
+    }
+    case "dropE":
+      // the right spelling dropped the silent e; the slip kept it (or doubled it)
+      return withoutOne(w, "e").includes(r);
+    case "ieBeforeE":
+    case "eiAfterC":
+      // the slip puts the letters the wrong way round
+      return transposeEi(w) === r;
+    case "pluralIes":
+      return /ies$/.test(r) && w === r.replace(/ies$/, "ys");
+    case "pluralVes":
+      return /ves$/.test(r) && (w === r.replace(/ves$/, "fs") || w === r.replace(/ves$/, "fes"));
+    case "pluralOes":
+      return /oes$/.test(r) && (w === r.replace(/oes$/, "os") || w === r.replace(/oes$/, "o"));
+    case "ableIble":
+      return w === r.replace(/able$/, "ible") || w === r.replace(/ible$/, "able");
+    default:
+      return false;
   }
 }
 
@@ -450,6 +569,163 @@ function shapeErrors(key: string, data: any, bandKey = ""): string[] {
           out.push(`${qat} supporting sentence is not quoted from the passage: "${q.sentence}"`);
         }
       });
+    });
+  }
+  if (key === "morphology") {
+    rows.forEach((it: any, i: number) => {
+      const at = `morphology[${i}]`;
+      const set = String(it.set || "");
+      if (!MORPH_SETS.includes(set)) out.push(`${at} set "${set}" is not one of ${MORPH_SETS.join(", ")}`);
+      const parts = Array.isArray(it.parts) ? it.parts.map(String) : [];
+      if (parts.length < 2 || parts.length > 3) out.push(`${at} needs 2 or 3 parts (got ${parts.length})`);
+      if (parts.some((p) => !/^[a-z]+$/.test(p))) out.push(`${at} parts should be lowercase letters`);
+      const word = String(it.word || "");
+      if (!/^[a-z]{4,20}$/.test(word)) out.push(`${at} "${word}" should be 4-20 lowercase letters`);
+      if (parts.join("") !== word) out.push(`${at} parts "${parts.join(" + ")}" do not spell "${word}"`);
+      if (typeof it.clue !== "string" || !it.clue.trim()) {
+        out.push(`${at} needs a meaning clue (e.g. "not + happy")`);
+      }
+      if (typeof it.meaning !== "string" || !it.meaning.trim()) out.push(`${at} needs the word's meaning`);
+      // the taught affix must be one of the tiles the child taps, and visible in the word
+      if (set) {
+        const bare = set.replace(/-/g, "");
+        if (!word.includes(bare)) out.push(`${at} "${word}" does not contain the "${set}" it teaches`);
+        if (set.endsWith("-")) {
+          if (parts[0] !== bare) out.push(`${at} should start with the "${set}" tile`);
+        } else if (set.startsWith("-")) {
+          const last = parts[parts.length - 1];
+          const ok = set === "-tion" ? ["tion", "ion", "ation", "ition"].includes(last) : last === bare;
+          if (!ok) out.push(`${at} should end with a "${set}" tile (got "${last}")`);
+        } else if (!parts.includes(bare)) {
+          out.push(`${at} should use the root tile "${bare}"`);
+        }
+      }
+    });
+  }
+  if (key === "spellRules") {
+    rows.forEach((it: any, i: number) => {
+      const at = `spellRules[${i}]`;
+      const rule = String(it.rule || "");
+      if (!SPELL_RULES.includes(rule)) {
+        out.push(`${at} rule "${rule}" is not one of ${SPELL_RULES.join(", ")}`);
+      }
+      if (typeof it.q !== "string" || !it.q.trim()) out.push(`${at} needs a prompt`);
+      const right = String(it.right || "");
+      if (!/^[a-z']+$/.test(right)) out.push(`${at} answer "${right}" should be lowercase letters`);
+      const wrongs = Array.isArray(it.wrongs) ? it.wrongs : [];
+      if (wrongs.length < 2) out.push(`${at} needs at least 2 wrong options (got ${wrongs.length})`);
+      const seen = new Set<string>([right]);
+      wrongs.forEach((w: any, j: number) => {
+        if (!Array.isArray(w) || w.length !== 2 || !w[0] || !w[1]) {
+          out.push(`${at}.wrongs[${j}] should be [spelling, why it is wrong]`);
+          return;
+        }
+        const text = String(w[0]);
+        if (!/^[a-z']+$/.test(text)) out.push(`${at}.wrongs[${j}] "${text}" should be lowercase letters`);
+        if (seen.has(text)) out.push(`${at} lists "${text}" twice (or as its own answer)`);
+        seen.add(text);
+      });
+      if (typeof it.why !== "string" || !it.why.trim()) {
+        out.push(`${at} needs the rule to echo after a wrong answer`);
+      }
+      // one of the decoys must be a slip of THIS rule, not just a different word
+      if (
+        rule && right && !wrongs.some((w: any) => Array.isArray(w) && differByRule(rule, right, String(w[0])))
+      ) {
+        out.push(`${at} has no wrong option that actually breaks the "${rule}" rule`);
+      }
+    });
+  }
+  if (key === "homophones") {
+    rows.forEach((it: any, i: number) => {
+      const at = `homophones[${i}]`;
+      const group = HOMOPHONE_SETS[String(it.set || "")];
+      if (!group) out.push(`${at} set "${it.set}" is not one of ${Object.keys(HOMOPHONE_SETS).join(", ")}`);
+      const sent = String(it.sentence || "");
+      const gaps = (sent.match(/_{3,}/g) || []).length;
+      if (gaps !== 1) out.push(`${at} sentence needs exactly one gap (___), found ${gaps}`);
+      const answer = String(it.answer || "");
+      if (group && !group.includes(answer)) {
+        out.push(`${at} answer "${answer}" is not in the "${it.set}" set`);
+      }
+      // the word must not already appear, or the gap tells the child nothing
+      if (answer && new RegExp(`\\b${escapeRe(answer)}\\b`, "i").test(sent)) {
+        out.push(`${at} already shows "${answer}" outside the gap`);
+      }
+      const wrongs = Array.isArray(it.wrongs) ? it.wrongs : [];
+      const offered = [answer];
+      wrongs.forEach((w: any, j: number) => {
+        if (!Array.isArray(w) || w.length !== 2 || !w[0] || !w[1]) {
+          out.push(`${at}.wrongs[${j}] should be [word, why it is wrong here]`);
+          return;
+        }
+        const text = String(w[0]);
+        if (text === answer) out.push(`${at}.wrongs[${j}] is the answer`);
+        if (group && !group.includes(text)) {
+          out.push(`${at}.wrongs[${j}] "${text}" is not in the "${it.set}" set`);
+        }
+        offered.push(text);
+      });
+      // offering the whole set is what makes "exactly one is right" a real choice
+      if (group && new Set(offered).size !== group.length) {
+        out.push(`${at} should offer the whole "${it.set}" set: ${group.join(", ")}`);
+      }
+      if (typeof it.rule !== "string" || !it.rule.trim()) {
+        out.push(`${at} needs the meaning rule to echo after a wrong answer`);
+      }
+    });
+  }
+  if (key === "proofread") {
+    rows.forEach((it: any, i: number) => {
+      const at = `proofread[${i}]`;
+      const kind = String(it.kind || "");
+      if (!PROOF_KINDS.includes(kind)) {
+        out.push(`${at} kind "${kind}" is not one of ${PROOF_KINDS.join(", ")}`);
+      }
+      const sent = String(it.sentence || "");
+      if (sent.trim().split(/\s+/).length < 4) out.push(`${at} should be a whole sentence`);
+      const wrong = String(it.wrong || "");
+      const right = String(it.right || "");
+      const hits = wrong ? (sent.match(new RegExp(`\\b${escapeRe(wrong)}\\b`, "g")) || []).length : 0;
+      if (hits !== 1) {
+        out.push(`${at} the error "${wrong}" should appear exactly once in the sentence (found ${hits})`);
+      }
+      if (!right) out.push(`${at} needs the correction`);
+      if (right && right === wrong) out.push(`${at} correction is the same as the error`);
+      const wrongs = Array.isArray(it.wrongs) ? it.wrongs : [];
+      if (wrongs.length < 2) out.push(`${at} needs at least 2 other corrections to choose from`);
+      const seen = new Set<string>([right, wrong]);
+      wrongs.forEach((w: any, j: number) => {
+        if (!Array.isArray(w) || w.length !== 2 || !w[0] || !w[1]) {
+          out.push(`${at}.wrongs[${j}] should be [correction, why it is still wrong]`);
+          return;
+        }
+        const text = String(w[0]);
+        if (seen.has(text)) out.push(`${at}.wrongs[${j}] repeats "${text}" (the answer or the error)`);
+        seen.add(text);
+      });
+      if (typeof it.rule !== "string" || !it.rule.trim()) {
+        out.push(`${at} needs the rule to echo after a wrong answer`);
+      }
+      // where the error is mechanical, prove the correction really fixes it
+      if (kind === "capital" && right && wrong) {
+        if (right.toLowerCase() !== wrong.toLowerCase()) {
+          out.push(`${at} is a capital-letter error, so "${right}" should be "${wrong}" with a capital`);
+        }
+        if (!/^[A-Z]/.test(right)) out.push(`${at} correction "${right}" should start with a capital`);
+      }
+      if (kind === "apostrophe" && right && wrong) {
+        if (right.includes("'") === wrong.includes("'")) {
+          out.push(`${at} is an apostrophe error, so only one of the two spellings should carry one`);
+        }
+      }
+      if (kind === "homophone" && right && wrong) {
+        const pair = Object.keys(HOMOPHONE_SETS).find((k) =>
+          HOMOPHONE_SETS[k].includes(right.toLowerCase()) &&
+          HOMOPHONE_SETS[k].includes(wrong.toLowerCase())
+        );
+        if (!pair) out.push(`${at} "${wrong}" -> "${right}" is not a homophone pair the game knows`);
+      }
     });
   }
   if (key === "numberWords") {

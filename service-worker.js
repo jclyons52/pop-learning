@@ -2,11 +2,11 @@
    Precaches the whole suite so it runs offline once installed. */
 "use strict";
 
-var VERSION = "pop-v14";
+var VERSION = "pop-v15";
 // ASSETS_HASH is a digest of every precached file, written by `deno task stamp`.
 // Because the cache name includes it, the cache busts automatically whenever
 // any asset changes — CI fails if this is stale (see scripts/validate.ts).
-var ASSETS_HASH = "312a501228";
+var ASSETS_HASH = "cde7183b1b";
 var CACHE = "pop-cache-" + VERSION + "-" + ASSETS_HASH;
 
 // All paths are relative to this script (the repo root).
@@ -42,9 +42,11 @@ var PRECACHE = [
   "content/y34/phonics.js",
   "content/y34/reading.js",
   "content/y34/maths.js",
+  "content/y34/spelling.js",
   "content/y56/phonics.js",
   "content/y56/reading.js",
   "content/y56/maths.js",
+  "content/y56/spelling.js",
   "apps/animal-pop.html",
   "apps/color-pop.html",
   "apps/where-is-it.html",
@@ -57,6 +59,10 @@ var PRECACHE = [
   "apps/rhyme-time.html",
   "apps/magic-e.html",
   "apps/spell-it.html",
+  "apps/word-builders.html",
+  "apps/spelling-rules.html",
+  "apps/homophones.html",
+  "apps/proofread.html",
   "apps/digraphs.html",
   "apps/blends.html",
   "apps/vowel-teams.html",

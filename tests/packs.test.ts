@@ -10,13 +10,18 @@ import {
   BAND_KEYS,
   checkPacks,
   decodable,
+  differByRule,
   diskPackFiles,
+  HOMOPHONE_SETS,
   loadLoader,
   loadPack,
   type Manifest,
+  MORPH_SETS,
   type PackInput,
   parseShim,
+  PROOF_KINDS,
   readManifest,
+  SPELL_RULES,
   stable,
 } from "../scripts/packs.ts";
 
@@ -341,6 +346,249 @@ Deno.test("a band that serves no passages at all fails", () => {
   ];
   const errs = checkPacks({ manifest, bandKeys: ["found"], games, packs, shim: {} });
   assert.match(errs.join("\n"), /the "found" band serves no passages/);
+});
+
+/* ---------------- spelling and word study ----------------
+   The four Year 3-6 games read one pack each. What has to hold is that an item
+   has exactly one right answer, that the decoys are plausible, and — for the
+   rules where the slip is mechanical — that a decoy really breaks that rule.
+   Any error, so `p0` is typed loosely on purpose. */
+
+const MORPH_ITEM = {
+  set: "un-",
+  clue: "not + happy",
+  parts: ["un", "happy"],
+  word: "unhappy",
+  meaning: "not happy",
+};
+const RULE_ITEM = {
+  rule: "doubling",
+  q: "run + ing",
+  right: "running",
+  wrongs: [["runing", "one n is not enough"], ["runnning", "three n's is too many"]],
+  why: "Double the final consonant.",
+};
+const HOMO_ITEM = {
+  set: "there",
+  sentence: "_____ coats are on the hook.",
+  answer: "their",
+  wrongs: [["there", "that points at a place"], ["they're", "that is they are"]],
+  rule: "their shows it belongs to them.",
+};
+const PROOF_ITEM = {
+  kind: "capital",
+  sentence: "We swam on saturday.",
+  wrong: "saturday",
+  right: "Saturday",
+  wrongs: [["saterday", "still a misspelling"], ["sunday", "a different day"]],
+  rule: "Days of the week take a capital.",
+};
+
+const SPELLING_GAMES = { "word-builders": {}, "spelling-rules": {}, "homophones": {}, "proofread": {} };
+
+function spellingPack() {
+  return {
+    morphology: [JSON.parse(JSON.stringify(MORPH_ITEM))],
+    spellRules: [JSON.parse(JSON.stringify(RULE_ITEM))],
+    homophones: [JSON.parse(JSON.stringify(HOMO_ITEM))],
+    proofread: [JSON.parse(JSON.stringify(PROOF_ITEM))],
+  };
+}
+
+function spellingFixture() {
+  const data = spellingPack();
+  const manifest: Manifest = {
+    version: 1,
+    bands: {
+      y34: {
+        graphemes: LETTERS,
+        sightWords: [],
+        areas: {
+          spelling: {
+            file: "content/y34/spelling.js",
+            games: ["word-builders", "spelling-rules", "homophones", "proofread"],
+          },
+        },
+      },
+    },
+  };
+  const packs: PackInput[] = [
+    { rel: "content/y34/spelling.js", bytes: 2000, band: "y34", area: "spelling", data },
+  ];
+  return { manifest, packs, data };
+}
+
+type SF = ReturnType<typeof spellingFixture>;
+
+function runS(f: SF) {
+  return checkPacks({
+    manifest: f.manifest,
+    bandKeys: ["y34"],
+    games: SPELLING_GAMES,
+    packs: f.packs,
+    shim: {},
+  });
+}
+
+/** one list inside a fixture, so a test can break an item's field */
+function rows(f: SF, key: string): any[] {
+  return f.packs[0].data[key] as any[];
+}
+
+Deno.test("a good spelling pack passes every rule", () => {
+  assert.deepEqual(runS(spellingFixture()), []);
+});
+
+Deno.test("morphology parts that do not spell the word fail", () => {
+  const f = spellingFixture();
+  rows(f, "morphology")[0].parts = ["un", "happi"];
+  assert.match(runS(f).join("\n"), /do not spell "unhappy"/);
+});
+
+Deno.test("a morphology item whose taught affix is not one of its tiles fails", () => {
+  const f = spellingFixture();
+  rows(f, "morphology")[0].set = "dis-";
+  assert.match(runS(f).join("\n"), /does not contain the "dis-"/);
+});
+
+Deno.test("a spelling item with no decoy that breaks its own rule fails", () => {
+  const f = spellingFixture();
+  rows(f, "spellRules")[0].wrongs = [["runner", "that is a different word"], [
+    "runny",
+    "that is a different word",
+  ]];
+  assert.match(runS(f).join("\n"), /actually breaks the "doubling" rule/);
+});
+
+Deno.test("a spelling item that lists its own answer as a decoy fails", () => {
+  const f = spellingFixture();
+  rows(f, "spellRules")[0].wrongs.push(["running", "that is the answer"]);
+  assert.match(runS(f).join("\n"), /lists "running" twice/);
+});
+
+Deno.test("a homophone item that leaves one of its word group out fails", () => {
+  const f = spellingFixture();
+  rows(f, "homophones")[0].wrongs = [["there", "that points at a place"]];
+  assert.match(runS(f).join("\n"), /should offer the whole "there" set/);
+});
+
+Deno.test("a homophone answer that already appears outside the gap fails", () => {
+  const f = spellingFixture();
+  rows(f, "homophones")[0].sentence = "_____ coats are their coats.";
+  assert.match(runS(f).join("\n"), /already shows "their"/);
+});
+
+Deno.test("a homophone sentence with no single gap fails", () => {
+  const f = spellingFixture();
+  rows(f, "homophones")[0].sentence = "The coats are on the hook.";
+  assert.match(runS(f).join("\n"), /needs exactly one gap/);
+});
+
+Deno.test("a proofread error that is not in its sentence fails", () => {
+  const f = spellingFixture();
+  rows(f, "proofread")[0].wrong = "sunday";
+  assert.match(runS(f).join("\n"), /should appear exactly once in the sentence/);
+});
+
+Deno.test("a capital-letter proofread item has to change only the capital", () => {
+  const f = spellingFixture();
+  rows(f, "proofread")[0].right = "saterday";
+  assert.match(runS(f).join("\n"), /is a capital-letter error/);
+});
+
+Deno.test("an apostrophe proofread item needs exactly one apostrophe in the pair", () => {
+  const f = spellingFixture();
+  rows(f, "proofread")[0].kind = "apostrophe";
+  assert.match(runS(f).join("\n"), /only one of the two spellings should carry one/);
+});
+
+Deno.test("differByRule recognises the mechanical slips and nothing else", () => {
+  // doubling: one n dropped, or a third added
+  assert.equal(differByRule("doubling", "running", "runing"), true);
+  assert.equal(differByRule("doubling", "running", "runnning"), true);
+  assert.equal(differByRule("doubling", "running", "runner"), false);
+  // silent e kept
+  assert.equal(differByRule("dropE", "making", "makeing"), true);
+  assert.equal(differByRule("dropE", "making", "makking"), false);
+  // ie / ei transposed
+  assert.equal(differByRule("ieBeforeE", "believe", "beleive"), true);
+  assert.equal(differByRule("eiAfterC", "receive", "recieve"), true);
+  assert.equal(differByRule("eiAfterC", "receive", "receeve"), false);
+  // plurals
+  assert.equal(differByRule("pluralIes", "babies", "babys"), true);
+  assert.equal(differByRule("pluralIes", "babies", "babes"), false);
+  assert.equal(differByRule("pluralVes", "knives", "knifes"), true);
+  assert.equal(differByRule("pluralVes", "leaves", "leafs"), true);
+  assert.equal(differByRule("pluralOes", "potatoes", "potatos"), true);
+  // able / ible swapped
+  assert.equal(differByRule("ableIble", "visible", "visable"), true);
+  assert.equal(differByRule("ableIble", "enjoyable", "enjoyible"), true);
+  // a rule with no mechanical slip never claims one
+  assert.equal(differByRule("notARule", "running", "runing"), false);
+});
+
+Deno.test("the real tree's spelling packs pass the same check", () => {
+  const C = (globalThis as any).PopPlanCore;
+  const manifest = readManifest();
+  const packs = diskPackFiles().map(loadPack);
+  const shim = parseShim(fs.readFileSync(path.join(ROOT, "shared/data.js"), "utf8"));
+  assert.deepEqual(checkPacks({ manifest, bandKeys: BAND_KEYS, games: C.GAMES, packs, shim }), []);
+});
+
+/* What the four games actually ship: the counts and the coverage the card
+   promises. Read from the real packs, so a deleted item is a failing test. */
+Deno.test("the real tree ships 40 items per spelling game, and teaches every rule", () => {
+  const spell = diskPackFiles().map(loadPack).filter((p) => p.area === "spelling");
+  assert.equal(spell.length, 2, "y34 and y56 each need a spelling pack");
+
+  const byBand: Record<string, any[]> = {};
+  spell.forEach((p) => (byBand[p.band] = [p.data as any]));
+  const all = spell.flatMap((p) => {
+    const d = p.data as any;
+    return [].concat(d.morphology, d.spellRules, d.homophones, d.proofread);
+  });
+  assert.equal(all.length, 160); // 20 items x 4 games x 2 bands
+
+  const morphology = spell.flatMap((p) => ((p.data as any).morphology || []) as any[]);
+  const rules = spell.flatMap((p) => ((p.data as any).spellRules || []) as any[]);
+  const homophones = spell.flatMap((p) => ((p.data as any).homophones || []) as any[]);
+  const proofread = spell.flatMap((p) => ((p.data as any).proofread || []) as any[]);
+
+  assert.equal(morphology.length, 40);
+  assert.equal(rules.length, 40);
+  assert.equal(homophones.length, 40);
+  assert.equal(proofread.length, 40);
+
+  // every taught set / rule / word group / error kind is represented
+  MORPH_SETS.forEach((s) => assert.ok(morphology.some((m) => m.set === s), `no morphology item for "${s}"`));
+  SPELL_RULES.forEach((r) => assert.ok(rules.some((x) => x.rule === r), `no spelling item for rule "${r}"`));
+  Object.keys(HOMOPHONE_SETS).forEach((s) =>
+    assert.ok(homophones.some((h) => h.set === s), `no homophone item for "${s}"`)
+  );
+  PROOF_KINDS.forEach((k) =>
+    assert.ok(proofread.some((p) => p.kind === k), `no proofread item of kind "${k}"`)
+  );
+
+  // every rule item's answer is unique inside its own pack
+  spell.forEach((p) => {
+    const rs = ((p.data as any).spellRules || []) as any[];
+    const keys = rs.map((r) => r.rule + "/" + r.right);
+    assert.equal(new Set(keys).size, keys.length, `${p.rel} repeats a rule item`);
+  });
+
+  // a wrong-answer path always has the rule to echo
+  rules.forEach((r) =>
+    assert.ok(String(r.why || "").trim().length > 10, `"${r.right}" needs a rule to echo`)
+  );
+  homophones.forEach((h) =>
+    assert.ok(String(h.rule || "").trim().length > 10, `"${h.answer}" needs a meaning rule`)
+  );
+  proofread.forEach((p) =>
+    assert.ok(String(p.rule || "").trim().length > 10, `"${p.wrong}" needs a rule to echo`)
+  );
+  morphology.forEach((m) =>
+    assert.ok(String(m.meaning || "").trim().length > 2, `"${m.word}" needs a meaning`)
+  );
 });
 
 Deno.test("the real tree ships 12 passages: four Year 3, four Year 4, four Year 5-6", () => {

@@ -688,6 +688,15 @@
             "quick-count",
             "shapes"
           ]
+        },
+        "spelling": {
+          "file": "content/y34/spelling.js",
+          "games": [
+            "word-builders",
+            "spelling-rules",
+            "homophones",
+            "proofread"
+          ]
         }
       }
     },
@@ -982,6 +991,15 @@
             "skip-count",
             "quick-count",
             "shapes"
+          ]
+        },
+        "spelling": {
+          "file": "content/y56/spelling.js",
+          "games": [
+            "word-builders",
+            "spelling-rules",
+            "homophones",
+            "proofread"
           ]
         }
       }

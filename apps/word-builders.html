@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Word Builders · Pop Learning</title>
+<link rel="stylesheet" href="../shared/pop.css" />
+<style>
+  /* the clue card: "not + happy = ?" */
+  #card{ aspect-ratio:auto; width:min(92vw, 520px); min-height:clamp(150px,26vh,190px); padding:clamp(12px,3vw,18px); gap:10px; cursor:default; }
+  /* the prompt sits on a light plate: the card behind it is a dark block in the
+     studio look (game artwork keeps its hue), so text on the card itself would
+     be dark-on-dark */
+  .plate{
+    width:100%; background:rgba(255,255,255,.96); border-radius:16px;
+    padding:clamp(12px,3.2vw,18px); display:flex; flex-direction:column;
+    align-items:center; gap:6px;
+  }
+  .clue{
+    font-family:var(--font); font-weight:700; letter-spacing:.01em;
+    font-size:clamp(1.5rem,7vw,2.3rem); line-height:1.15; color:var(--ink);
+    text-align:center;
+  }
+  .built{
+    font-family:var(--font); font-weight:700;
+    font-size:clamp(1.7rem,8vw,2.6rem); line-height:1.15; color:var(--ink);
+    min-height:1.2em; text-align:center; word-break:break-word;
+  }
+  .built .gap{ color:#c9bda8; }
+  .card.good .plate{ background:#EBFBEE; }
+  .card.bad .plate{ animation:shake .4s; }
+  @keyframes shake{ 0%,100%{ transform:translateX(0); } 20%{ transform:translateX(-7px); } 40%{ transform:translateX(7px); } 60%{ transform:translateX(-5px); } 80%{ transform:translateX(5px); } }
+
+  /* morpheme tiles */
+  .bank{ display:flex; flex-wrap:wrap; gap:clamp(8px,2.4vw,12px); justify-content:center; width:min(94vw, 520px); }
+  .tile{
+    border:none; cursor:pointer;
+    background:#fff; color:var(--ink);
+    font-family:var(--font); font-weight:700;
+    font-size:clamp(1.25rem,5.4vw,1.7rem); line-height:1;
+    border-radius:16px; padding:clamp(13px,3.6vw,18px) clamp(16px,4.4vw,24px);
+    box-shadow:0 6px 0 var(--shadow);
+    transition:transform .1s ease, box-shadow .1s ease, opacity .15s ease;
+  }
+  .tile:active{ transform:translateY(5px); box-shadow:0 1px 0 var(--shadow); }
+  .tile:focus-visible{ outline:3px solid #4DABF7; outline-offset:2px; }
+  .tile.used{ opacity:.25; pointer-events:none; }
+
+  .tools{ display:flex; gap:clamp(10px,3.6vw,16px); flex-wrap:wrap; justify-content:center; }
+  .tool{
+    border:none; cursor:pointer;
+    background:#fff; color:var(--ink);
+    font-family:var(--font); font-weight:700; font-size:clamp(.92rem,3.8vw,1.05rem);
+    border-radius:999px; padding:11px 18px; box-shadow:0 5px 0 var(--shadow);
+    display:inline-flex; align-items:center; gap:7px;
+    transition:transform .08s ease, box-shadow .08s ease;
+  }
+  .tool:active{ transform:translateY(5px); box-shadow:0 0 0 var(--shadow); }
+  .tool:focus-visible{ outline:3px solid #4DABF7; outline-offset:2px; }
+
+  /* the rule, echoed under the card after a wrong answer */
+  .echo{
+    width:min(92vw, 520px); background:#FFF4E6; border-radius:16px;
+    padding:12px 15px; font-size:clamp(.92rem,3.7vw,1.02rem); font-weight:600; line-height:1.45;
+    color:var(--ink); box-shadow:0 4px 0 var(--shadow);
+  }
+  .echo b{ color:#B4530A; }
+  .echo.hidden{ display:none; }
+
+  html[data-theme="studio"] .echo{ background:#fff; border:1px solid var(--line); box-shadow:none; border-radius:8px; }
+  html[data-theme="studio"] .echo b{ color:var(--ink); }
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <a class="home" href="../index.html" aria-label="Back to all apps">🏠</a>
+      <div class="titles">
+        <h1>Word&nbsp;<span>Builders</span></h1>
+        <p>Prefix, root, suffix — build the word</p>
+      </div>
+    </div>
+    <div class="controls">
+      <button class="ctrl" id="soundBtn" aria-pressed="true" aria-label="Toggle sound">🔊 Sound</button>
+    </div>
+  </header>
+
+  <main class="stage">
+    <div class="card" id="card" aria-live="polite">
+      <div class="plate">
+        <span class="clue" id="clue"></span>
+        <span class="built" id="built"></span>
+      </div>
+    </div>
+
+    <div class="bank" id="bank" role="group" aria-label="Word parts"></div>
+
+    <div class="tools">
+      <button class="tool" id="undoBtn" aria-label="Take back the last part">⌫ Undo</button>
+      <button class="tool" id="hearBtn" aria-label="Hear the clue">🔊 Hear it</button>
+    </div>
+
+    <div class="echo hidden" id="echo" role="status" aria-live="polite"></div>
+
+    <div class="nav">
+      <button class="arrow" id="prevBtn" aria-label="Previous word">←</button>
+      <button class="arrow" id="nextBtn" aria-label="Next word">→</button>
+    </div>
+  </main>
+
+  <footer class="bottom">
+    <div class="scorebar">
+      <span class="score" id="score">⭐ 0</span>
+      <span class="counter" id="counter">1 / 20</span>
+    </div>
+    <div class="progress"><i id="bar"></i></div>
+  </footer>
+
+<script src="../shared/profile-core.js"></script>
+<script src="../shared/pop.js"></script>
+<script src="../shared/content.js"></script>
+<script>
+(function(){
+  "use strict";
+  var $ = Pop.$;
+  var GID = "wordbuild";
+  var ITEMS = [];
+  var FALLBACK = "y34";           // the band whose pack a younger reader borrows
+
+  /* decoy tiles: a part from the same family as the one being taught, so a
+     wrong build is a real choice rather than an obviously silly one */
+  var POOL = {
+    prefix: ["un","dis","mis","re","pre","in","over","sub"],
+    suffix: ["tion","ion","ment","ness","able","ful","less","ing","ly","ed"],
+    root: ["tele","graph","port","bio","photo","auto","scope","trans","logy","sphere","im","ex"]
+  };
+
+  var pos = 0, score = 0, locked = false, recorded = false;
+  var parts = [],       // the item's parts, in order
+      placed = [],      // indexes of the tiles tapped so far
+      tiles = [];       // the bank: { text, partIndex|null }
+
+  var card=$("card"), clueEl=$("clue"), builtEl=$("built"), bankEl=$("bank"),
+      echoEl=$("echo"), scoreEl=$("score"), counter=$("counter"), bar=$("bar");
+
+  function current(){ return ITEMS[pos] || null; }
+
+  /** which family a set belongs to, so the decoys sound like the answer */
+  function familyOf(set){
+    if(/-$/.test(set)) return "prefix";
+    if(/^-/.test(set)) return "suffix";
+    return "root";
+  }
+
+  function decoys(item){
+    var pool = POOL[familyOf(item.set)], out = [], i;
+    for(i = 0; i < pool.length; i++){
+      if(item.parts.indexOf(pool[i]) > -1) continue;
+      out.push(pool[i]);
+      if(out.length === 2) break;
+    }
+    if(out.length < 2) out.push("en"); // a pool long enough never needs this
+    return out;
+  }
+
+  function buildTiles(item){
+    var list = [], i;
+    for(i = 0; i < item.parts.length; i++) list.push({ text:item.parts[i], partIndex:i });
+    decoys(item).forEach(function(d){ list.push({ text:d, partIndex:null }); });
+    return Pop.shuffle(list);
+  }
+
+  function paintBuilt(){
+    var out = [], i;
+    for(i = 0; i < parts.length; i++){
+      out.push(i < placed.length ? tiles[placed[i]].text : "·");
+    }
+    builtEl.textContent = out.join(" + ");
+  }
+
+  function newRound(){
+    var item = current();
+    if(!item) return;
+    locked = false; recorded = false;
+    parts = item.parts.slice();
+    placed = [];
+    tiles = buildTiles(item);
+    card.classList.remove("good", "bad");
+    echoEl.classList.add("hidden");
+    echoEl.innerHTML = "";
+
+    var col = Pop.color(pos);
+    card.style.setProperty("--c", col[0]);
+    card.style.setProperty("--c-dark", col[1]);
+    clueEl.textContent = item.clue + " = ?";
+
+    bankEl.innerHTML = "";
+    tiles.forEach(function(t, i){
+      var b = Pop.el("button", { "class":"tile", text:t.text, "aria-label":"Part " + t.text });
+      b.setAttribute("data-i", String(i));
+      b.addEventListener("click", function(){ place(i); });
+      bankEl.appendChild(b);
+    });
+
+    paintBuilt();
+    counter.textContent = (pos + 1) + " / " + ITEMS.length;
+    bar.style.width = ((pos + 1) / ITEMS.length * 100) + "%";
+  }
+
+  function place(i){
+    if(locked) return;
+    var item = current();
+    if(!item || placed.length >= item.parts.length) return;
+    if(placed.indexOf(i) > -1) return;
+    placed.push(i);
+    var btn = bankEl.children[i];
+    if(btn) btn.classList.add("used");
+    paintBuilt();
+    if(placed.length === item.parts.length) check();
+    else Pop.speak(tiles[i].text);
+  }
+
+  function undo(){
+    if(locked || !placed.length) return;
+    var i = placed.pop();
+    var btn = bankEl.children[i];
+    if(btn) btn.classList.remove("used");
+    paintBuilt();
+  }
+
+  function check(){
+    var item = current();
+    var said = placed.map(function(k){ return tiles[k].text; }).join("");
+    // the tiles are shuffled, so the order test is on the PART each tile carries
+    var ordered = placed.map(function(k){ return tiles[k].partIndex; }).join(",") ===
+      item.parts.map(function(_, i){ return i; }).join(",");
+    var right = ordered && said === item.word;
+    // the first completed build is the attempt that counts, as in Story Pop
+    if(!recorded){ recorded = true; Pop.progress.record(GID, item.word, right); }
+
+    if(right){
+      locked = true;
+      card.classList.add("good");
+      builtEl.textContent = item.word;
+      Pop.sparkle(card);
+      score++; scoreEl.textContent = "⭐ " + score;
+      Pop.speak(item.word + ". " + item.meaning + ".");
+      setTimeout(function(){ go(1); }, 1300);
+      return;
+    }
+
+    card.classList.remove("bad"); void card.offsetWidth; card.classList.add("bad");
+    echoEl.innerHTML = "";
+    echoEl.appendChild(Pop.el("b", { text:"Build it like this: " }));
+    echoEl.appendChild(document.createTextNode(item.parts.join(" + ") + " = " + item.word + " — " + item.meaning + "."));
+    echoEl.classList.remove("hidden");
+    Pop.speak("Not quite. " + item.parts.join(" plus ") + " makes " + item.word + ".");
+    setTimeout(function(){
+      placed = [];
+      Array.prototype.forEach.call(bankEl.children, function(b){ b.classList.remove("used"); });
+      paintBuilt();
+    }, 900);
+  }
+
+  function go(dir){
+    if(!ITEMS.length) return;
+    pos = (pos + dir + ITEMS.length) % ITEMS.length;
+    newRound();
+  }
+
+  function hearIt(){
+    var item = current();
+    if(!item) return;
+    Pop.speak(item.clue.replace(/\+/g, " plus ") + " equals what?");
+  }
+
+  /* keyboard: 1-9 tap a tile, Backspace takes one back, Enter hears the clue */
+  document.addEventListener("keydown", function(e){
+    if(e.key === "Backspace"){ e.preventDefault(); undo(); return; }
+    if(e.key === "Escape"){ undo(); return; }
+    if(/^[1-9]$/.test(e.key)){
+      var i = Number(e.key) - 1;
+      if(i < tiles.length){ e.preventDefault(); place(i); }
+    }
+  });
+
+  $("undoBtn").addEventListener("click", undo);
+  $("hearBtn").addEventListener("click", hearIt);
+  $("prevBtn").addEventListener("click", function(){ go(-1); });
+  $("nextBtn").addEventListener("click", function(){ go(1); });
+
+  var soundBtn = $("soundBtn");
+  soundBtn.setAttribute("aria-pressed", String(Pop.getSound()));
+  soundBtn.innerHTML = Pop.getSound() ? "🔊 Sound" : "🔇 Sound";
+  soundBtn.addEventListener("click", function(){
+    var on = !Pop.getSound(); Pop.setSound(on);
+    this.setAttribute("aria-pressed", String(on));
+    this.innerHTML = on ? "🔊 Sound" : "🔇 Sound";
+  });
+
+  Pop.onArrows(function(){ go(-1); }, function(){ go(1); }, hearIt);
+
+  /* the band's pack decides the words; a band with no spelling pack borrows
+     y34 rather than showing an empty card */
+  function apply(data, triedFallback){
+    var list = (data && data.morphology) || [];
+    if(!list.length && !triedFallback && window.PopContent){
+      PopContent.load(FALLBACK, "spelling").then(function(d){ apply(d, true); }, function(){ apply(null, true); });
+      return;
+    }
+    ITEMS = list;
+    if(!ITEMS.length){
+      clueEl.textContent = "No words loaded — check the content pack.";
+      return;
+    }
+    pos = 0;
+    newRound();
+  }
+
+  if(window.PopContent){
+    PopContent.load(PopContent.currentBand(), "spelling").then(apply, function(){ apply(null); });
+  } else {
+    apply(null);
+  }
+})();
+</script>
+</body>
+</html>

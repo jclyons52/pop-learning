@@ -49,6 +49,10 @@
     "story-pop": { name: "Story Pop", gid: "story", kind: "recall" },
     "speed-words": { name: "Speed Words", gid: "speed", kind: "recall" },
     "phonics-check": { name: "Phonics Check", gid: "phonics-check", kind: "recall" },
+    "word-builders": { name: "Word Builders", gid: "wordbuild", kind: "recall" },
+    "spelling-rules": { name: "Spelling Rules", gid: "spellrule", kind: "recall" },
+    "homophones": { name: "Homophones", gid: "homophone", kind: "recall" },
+    "proofread": { name: "Proofread", gid: "proofread", kind: "recall" },
     "counting-pop": { name: "Counting Pop", gid: null, kind: "flash" },
     "quick-count": { name: "Quick Count", gid: "subitise", kind: "recall" },
     "make-ten": { name: "Make Ten", gid: "bonds", kind: "recall" },
@@ -133,6 +137,8 @@
         { name: "Vowel Teams", games: ["vowel-teams", "magic-e", "digraphs"] },
         { name: "Fluency & Meaning", games: ["speed-words", "story-pop", "sight-words"] },
         { name: "Spelling & Check", games: ["spell-it", "phonics-check"] },
+        // Year 3-6 spelling lives in morphology, rules, homophones and proofreading
+        { name: "Word Study", games: ["word-builders", "spelling-rules", "homophones", "proofread"] },
       ],
       numbers: [
         { name: "Add & Take", games: ["add-take", "make-ten"] },
@@ -150,6 +156,7 @@
         { name: "Vowel Teams", games: ["vowel-teams", "digraphs", "blends"] },
         { name: "Fluency", games: ["speed-words", "story-pop", "sight-words"] },
         { name: "Spelling & Check", games: ["spell-it", "phonics-check", "word-families"] },
+        { name: "Word Study", games: ["word-builders", "spelling-rules", "homophones", "proofread"] },
       ],
       numbers: [
         { name: "Number Facts", games: ["add-take", "make-ten", "skip-count"] },

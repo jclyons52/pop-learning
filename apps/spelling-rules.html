@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Spelling Rules · Pop Learning</title>
+<link rel="stylesheet" href="../shared/pop.css" />
+<style>
+  #card{ aspect-ratio:auto; width:min(92vw, 560px); min-height:clamp(120px,22vh,160px); padding:clamp(12px,3vw,18px); gap:8px; cursor:default; }
+  /* a light plate inside the card: in the studio look the card is a dark block,
+     so dark prompt text on it would disappear */
+  .plate{
+    width:100%; background:rgba(255,255,255,.96); border-radius:14px;
+    padding:clamp(12px,3.2vw,18px); display:flex; flex-direction:column;
+    align-items:center; gap:6px;
+  }
+  .prompt{
+    font-family:var(--font); font-weight:700; text-align:center;
+    font-size:clamp(1.45rem,6.4vw,2.2rem); line-height:1.2; color:var(--ink);
+  }
+  .hint{ font-size:clamp(.82rem,3.4vw,.94rem); font-weight:600; color:var(--ink-soft); text-align:center; }
+  .card.bad .plate{ animation:shake .4s; }
+  @keyframes shake{ 0%,100%{ transform:translateX(0); } 20%{ transform:translateX(-7px); } 40%{ transform:translateX(7px); } 60%{ transform:translateX(-5px); } 80%{ transform:translateX(5px); } }
+
+  .options{ display:flex; flex-direction:column; gap:clamp(9px,2.6vw,14px); width:min(92vw, 460px); }
+  .option{
+    border:none; cursor:pointer;
+    background:#fff; color:var(--ink);
+    font-family:var(--font); font-weight:700;
+    font-size:clamp(1.25rem,5.6vw,1.7rem); letter-spacing:.01em;
+    border-radius:20px; padding:clamp(14px,4vw,20px) 18px;
+    box-shadow:0 7px 0 var(--shadow);
+    transition:transform .1s ease, box-shadow .1s ease, background .15s ease, opacity .2s ease;
+  }
+  .option:active{ transform:translateY(5px); box-shadow:0 2px 0 var(--shadow); }
+  .option:focus-visible{ outline:3px solid #4DABF7; outline-offset:2px; }
+  .option.correct{ background:#37B24D; color:#fff; box-shadow:0 7px 0 #2B8A3E; animation:pop .42s cubic-bezier(.34,1.56,.64,1); }
+  .option.wrong{ background:#FA5252; color:#fff; box-shadow:0 7px 0 #D23B3B; animation:shake .4s; }
+  .option.dim{ opacity:.35; pointer-events:none; }
+
+  .echo{
+    width:min(92vw, 520px); background:#FFF4E6; border-radius:16px;
+    padding:12px 15px; font-size:clamp(.92rem,3.7vw,1.02rem); font-weight:600; line-height:1.45;
+    color:var(--ink); box-shadow:0 4px 0 var(--shadow);
+  }
+  .echo b{ color:#B4530A; }
+  .echo .slip{ display:block; margin-top:5px; color:var(--ink-soft); font-weight:500; }
+  .echo.hidden{ display:none; }
+
+  html[data-theme="studio"] .echo{ background:#fff; border:1px solid var(--line); box-shadow:none; border-radius:8px; }
+  html[data-theme="studio"] .echo b{ color:var(--ink); }
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <a class="home" href="../index.html" aria-label="Back to all apps">🏠</a>
+      <div class="titles">
+        <h1>Spelling&nbsp;<span>Rules</span></h1>
+        <p>Pick the right spelling, learn the rule</p>
+      </div>
+    </div>
+    <div class="controls">
+      <button class="ctrl" id="soundBtn" aria-pressed="true" aria-label="Toggle sound">🔊 Sound</button>
+    </div>
+  </header>
+
+  <main class="stage">
+    <div class="card" id="card" aria-live="polite">
+      <div class="plate">
+        <span class="prompt" id="prompt"></span>
+        <span class="hint" id="hint"></span>
+      </div>
+    </div>
+
+    <div class="options" id="options" role="group" aria-label="Choose the correct spelling"></div>
+
+    <div class="echo hidden" id="echo" role="status" aria-live="polite"></div>
+
+    <div class="nav">
+      <button class="arrow" id="prevBtn" aria-label="Previous word">←</button>
+      <button class="arrow" id="nextBtn" aria-label="Next word">→</button>
+    </div>
+  </main>
+
+  <footer class="bottom">
+    <div class="scorebar">
+      <span class="score" id="score">⭐ 0</span>
+      <span class="counter" id="counter">1 / 20</span>
+    </div>
+    <div class="progress"><i id="bar"></i></div>
+  </footer>
+
+<script src="../shared/profile-core.js"></script>
+<script src="../shared/pop.js"></script>
+<script src="../shared/content.js"></script>
+<script>
+(function(){
+  "use strict";
+  var $ = Pop.$;
+  var GID = "spellrule";
+  var ITEMS = [];
+  var FALLBACK = "y34";
+
+  /* the rule names, as a sentence a child can act on */
+  var RULE_LABEL = {
+    doubling: "Doubling",
+    dropE: "Drop the silent e",
+    ieBeforeE: "i before e",
+    eiAfterC: "ei after c",
+    pluralIes: "-y to -ies",
+    pluralVes: "-f to -ves",
+    pluralOes: "-o to -oes",
+    ableIble: "-able or -ible"
+  };
+
+  var pos = 0, score = 0, locked = false, recorded = false;
+  var opts = [];   // [{ text, wrong }] in the order drawn
+
+  var card=$("card"), promptEl=$("prompt"), hintEl=$("hint"), optionsEl=$("options"),
+      echoEl=$("echo"), scoreEl=$("score"), counter=$("counter"), bar=$("bar");
+
+  function current(){ return ITEMS[pos] || null; }
+
+  /** the pack's identity for an item — the same key the validator dedupes on,
+      so progress and content can never drift apart */
+  function keyOf(item){ return item.rule + "/" + item.right; }
+
+  function newRound(){
+    var item = current();
+    if(!item) return;
+    locked = false; recorded = false;
+    echoEl.classList.add("hidden");
+    echoEl.innerHTML = "";
+    card.classList.remove("bad");
+    optionsEl.innerHTML = "";
+
+    var col = Pop.color(pos);
+    card.style.setProperty("--c", col[0]);
+    card.style.setProperty("--c-dark", col[1]);
+    promptEl.textContent = item.q;
+    hintEl.textContent = RULE_LABEL[item.rule] || "";
+
+    opts = [{ text:item.right, wrong:false }];
+    (item.wrongs || []).forEach(function(w){ opts.push({ text:w[0], wrong:w[1] }); });
+    opts = Pop.shuffle(opts);
+
+    opts.forEach(function(o, i){
+      var b = Pop.el("button", { "class":"option", text:o.text, "aria-label":"Spelling: " + o.text });
+      b.setAttribute("data-i", String(i));
+      b.addEventListener("click", function(){ choose(i, b); });
+      optionsEl.appendChild(b);
+    });
+
+    counter.textContent = (pos + 1) + " / " + ITEMS.length;
+    bar.style.width = ((pos + 1) / ITEMS.length * 100) + "%";
+  }
+
+  function choose(i, btn){
+    if(locked) return;
+    var item = current(), o = opts[i];
+    if(!item || !o) return;
+    var right = !o.wrong;
+    // the first answer is the attempt that counts, as in Story Pop
+    if(!recorded){ recorded = true; Pop.progress.record(GID, keyOf(item), right); }
+
+    if(right){
+      locked = true;
+      btn.classList.add("correct");
+      Array.prototype.forEach.call(optionsEl.children, function(n){ if(n !== btn) n.classList.add("dim"); });
+      Pop.sparkle(btn);
+      score++; scoreEl.textContent = "⭐ " + score;
+      echoEl.innerHTML = "";
+      echoEl.appendChild(Pop.el("b", { text:"Rule: " }));
+      echoEl.appendChild(document.createTextNode(item.why));
+      echoEl.classList.remove("hidden");
+      Pop.speak("Yes. " + item.right + ".");
+      setTimeout(function(){ go(1); }, 1500);
+      return;
+    }
+
+    // wrong: the decoy says what slip it is, then the rule again
+    btn.classList.add("wrong");
+    setTimeout(function(){ btn.classList.remove("wrong"); btn.classList.add("dim"); }, 420);
+    echoEl.innerHTML = "";
+    echoEl.appendChild(Pop.el("b", { text: item.right + " — " }));
+    echoEl.appendChild(document.createTextNode(item.why));
+    echoEl.appendChild(Pop.el("span", { "class":"slip", text:"\"" + o.text + "\": " + o.wrong }));
+    echoEl.classList.remove("hidden");
+    card.classList.remove("bad"); void card.offsetWidth; card.classList.add("bad");
+    Pop.speak("Not quite. " + (o.wrong || "") + ". " + item.why);
+  }
+
+  function go(dir){
+    if(!ITEMS.length) return;
+    pos = (pos + dir + ITEMS.length) % ITEMS.length;
+    newRound();
+  }
+
+  function hearIt(){
+    var item = current();
+    if(!item) return;
+    Pop.speak(item.q + ". " + (item.q === "Which spelling is correct?" ? "" : "Which spelling is correct?"));
+  }
+
+  document.addEventListener("keydown", function(e){
+    if(e.key === "Backspace" || e.key === "Escape"){ e.preventDefault(); echoEl.classList.add("hidden"); return; }
+    if(/^[1-9]$/.test(e.key)){
+      var i = Number(e.key) - 1;
+      var btn = optionsEl.children[i];
+      if(btn){ e.preventDefault(); choose(i, btn); }
+    }
+  });
+
+  $("prevBtn").addEventListener("click", function(){ go(-1); });
+  $("nextBtn").addEventListener("click", function(){ go(1); });
+
+  var soundBtn = $("soundBtn");
+  soundBtn.setAttribute("aria-pressed", String(Pop.getSound()));
+  soundBtn.innerHTML = Pop.getSound() ? "🔊 Sound" : "🔇 Sound";
+  soundBtn.addEventListener("click", function(){
+    var on = !Pop.getSound(); Pop.setSound(on);
+    this.setAttribute("aria-pressed", String(on));
+    this.innerHTML = on ? "🔊 Sound" : "🔇 Sound";
+  });
+
+  Pop.onArrows(function(){ go(-1); }, function(){ go(1); }, hearIt);
+
+  function apply(data, triedFallback){
+    var list = (data && data.spellRules) || [];
+    if(!list.length && !triedFallback && window.PopContent){
+      PopContent.load(FALLBACK, "spelling").then(function(d){ apply(d, true); }, function(){ apply(null, true); });
+      return;
+    }
+    ITEMS = list;
+    if(!ITEMS.length){
+      promptEl.textContent = "No words loaded — check the content pack.";
+      return;
+    }
+    pos = 0;
+    newRound();
+  }
+
+  if(window.PopContent){
+    PopContent.load(PopContent.currentBand(), "spelling").then(apply, function(){ apply(null); });
+  } else {
+    apply(null);
+  }
+})();
+</script>
+</body>
+</html>

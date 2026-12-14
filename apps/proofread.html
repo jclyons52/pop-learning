@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Proofread · Pop Learning</title>
+<link rel="stylesheet" href="../shared/pop.css" />
+<style>
+  #card{ aspect-ratio:auto; width:min(92vw, 600px); min-height:clamp(150px,27vh,200px); padding:clamp(12px,3vw,18px); gap:10px; cursor:default; }
+  /* light plate: the card itself is a dark block in the studio look */
+  .plate{
+    width:100%; background:rgba(255,255,255,.96); border-radius:14px;
+    padding:clamp(12px,3.2vw,20px); display:flex; flex-direction:column;
+    align-items:center; gap:10px;
+  }
+  .steps{ font-size:clamp(.78rem,3.2vw,.88rem); font-weight:700; letter-spacing:.05em; text-transform:uppercase; color:var(--ink-soft); }
+  .sentence{
+    display:flex; flex-wrap:wrap; gap:5px 7px; justify-content:center;
+    font-family:var(--font); font-size:clamp(1.15rem,4.9vw,1.55rem); line-height:1.5; color:var(--ink);
+  }
+  .w{
+    border:none; cursor:pointer; background:transparent; color:inherit;
+    font-family:var(--font); font-weight:600; font-size:inherit; line-height:1.4;
+    border-radius:8px; padding:2px 5px;
+    transition:background .12s ease, color .12s ease;
+  }
+  .w:hover{ background:#FFF3BF; }
+  .w:focus-visible{ outline:3px solid #4DABF7; outline-offset:1px; }
+  .w.found{ background:#FFD43B; box-shadow:0 3px 0 #E0B400; }
+  .w.wrong{ background:#FA5252; color:#fff; animation:shake .4s; }
+  @keyframes shake{ 0%,100%{ transform:translateX(0); } 20%{ transform:translateX(-6px); } 40%{ transform:translateX(6px); } 60%{ transform:translateX(-4px); } 80%{ transform:translateX(4px); } }
+
+  .tools{ display:flex; gap:clamp(10px,3.6vw,16px); flex-wrap:wrap; justify-content:center; }
+  .tool{
+    border:none; cursor:pointer;
+    background:#fff; color:var(--ink);
+    font-family:var(--font); font-weight:700; font-size:clamp(.92rem,3.8vw,1.05rem);
+    border-radius:999px; padding:11px 18px; box-shadow:0 5px 0 var(--shadow);
+    display:inline-flex; align-items:center; gap:7px;
+    transition:transform .08s ease, box-shadow .08s ease;
+  }
+  .tool:active{ transform:translateY(5px); box-shadow:0 0 0 var(--shadow); }
+  .tool:focus-visible{ outline:3px solid #4DABF7; outline-offset:2px; }
+
+  .fixes{ display:flex; flex-wrap:wrap; gap:clamp(9px,2.6vw,14px); justify-content:center; width:min(94vw, 600px); }
+  .fixes.hidden{ display:none; }
+  .option{
+    border:none; cursor:pointer; flex:1 1 clamp(140px, 30%, 200px);
+    background:#fff; color:var(--ink);
+    font-family:var(--font); font-weight:700;
+    font-size:clamp(1.15rem,4.8vw,1.5rem);
+    border-radius:18px; padding:clamp(13px,3.6vw,18px) 14px;
+    box-shadow:0 6px 0 var(--shadow);
+    transition:transform .1s ease, box-shadow .1s ease, background .15s ease, opacity .2s ease;
+  }
+  .option:active{ transform:translateY(5px); box-shadow:0 1px 0 var(--shadow); }
+  .option:focus-visible{ outline:3px solid #4DABF7; outline-offset:2px; }
+  .option.correct{ background:#37B24D; color:#fff; box-shadow:0 6px 0 #2B8A3E; animation:pop .42s cubic-bezier(.34,1.56,.64,1); }
+  .option.wrong{ background:#FA5252; color:#fff; box-shadow:0 6px 0 #D23B3B; animation:shake .4s; }
+  .option.dim{ opacity:.35; pointer-events:none; }
+
+  .echo{
+    width:min(92vw, 520px); background:#FFF4E6; border-radius:16px;
+    padding:12px 15px; font-size:clamp(.92rem,3.7vw,1.02rem); font-weight:600; line-height:1.45;
+    color:var(--ink); box-shadow:0 4px 0 var(--shadow);
+  }
+  .echo b{ color:#B4530A; }
+  .echo .slip{ display:block; margin-top:5px; color:var(--ink-soft); font-weight:500; }
+  .echo.hidden{ display:none; }
+
+  html[data-theme="studio"] .echo{ background:#fff; border:1px solid var(--line); box-shadow:none; border-radius:8px; }
+  html[data-theme="studio"] .echo b{ color:var(--ink); }
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <a class="home" href="../index.html" aria-label="Back to all apps">🏠</a>
+      <div class="titles">
+        <h1>Proof&nbsp;<span>read</span></h1>
+        <p>Find the error, then fix it</p>
+      </div>
+    </div>
+    <div class="controls">
+      <button class="ctrl" id="soundBtn" aria-pressed="true" aria-label="Toggle sound">🔊 Sound</button>
+    </div>
+  </header>
+
+  <main class="stage">
+    <div class="card" id="card" aria-live="polite">
+      <div class="plate">
+        <span class="steps" id="steps">Tap the word that is wrong</span>
+        <div class="sentence" id="sentence"></div>
+      </div>
+    </div>
+
+    <div class="fixes hidden" id="fixes" role="group" aria-label="Choose the fix"></div>
+
+    <div class="echo hidden" id="echo" role="status" aria-live="polite"></div>
+
+    <div class="tools">
+      <button class="tool" id="hearBtn" aria-label="Hear the sentence">🔊 Hear it</button>
+    </div>
+
+    <div class="nav">
+      <button class="arrow" id="prevBtn" aria-label="Previous sentence">←</button>
+      <button class="arrow" id="nextBtn" aria-label="Next sentence">→</button>
+    </div>
+  </main>
+
+  <footer class="bottom">
+    <div class="scorebar">
+      <span class="score" id="score">⭐ 0</span>
+      <span class="counter" id="counter">1 / 20</span>
+    </div>
+    <div class="progress"><i id="bar"></i></div>
+  </footer>
+
+<script src="../shared/profile-core.js"></script>
+<script src="../shared/pop.js"></script>
+<script src="../shared/content.js"></script>
+<script>
+(function(){
+  "use strict";
+  var $ = Pop.$;
+  var GID = "proofread";
+  var ITEMS = [];
+  var FALLBACK = "y34";
+
+  var KIND_LABEL = {
+    spelling: "spelling",
+    homophone: "homophone",
+    tense: "verb tense",
+    capital: "capital letter",
+    apostrophe: "apostrophe",
+  };
+
+  var pos = 0, score = 0, stage = 1, recorded = false, foundIndex = -1;
+  var words = [], opts = [];
+
+  var card=$("card"), stepsEl=$("steps"), sentenceEl=$("sentence"), fixesEl=$("fixes"),
+      echoEl=$("echo"), scoreEl=$("score"), counter=$("counter"), bar=$("bar");
+
+  function current(){ return ITEMS[pos] || null; }
+
+  /** a sentence word without its punctuation ("saturday." -> "saturday"), so a
+      tap compares the word itself and never the full stop after it */
+  function bare(w){
+    return String(w).replace(/^[^A-Za-z']+/, "").replace(/[^A-Za-z']+$/, "");
+  }
+
+  /** put a correction back into a word's punctuation ("Saturday" in "saturday."
+      -> "Saturday.") */
+  function refit(token, right){
+    var lead = String(token).match(/^[^A-Za-z']+/), trail = String(token).match(/[^A-Za-z']+$/);
+    return (lead ? lead[0] : "") + right + (trail ? trail[0] : "");
+  }
+
+  function record(right){
+    var item = current();
+    if(!item) return;
+    if(recorded) return;
+    recorded = true;
+    Pop.progress.record(GID, item.sentence, right);
+  }
+
+  function newRound(){
+    var item = current();
+    if(!item) return;
+    stage = 1; recorded = false; foundIndex = -1;
+    echoEl.classList.add("hidden");
+    echoEl.innerHTML = "";
+    fixesEl.classList.add("hidden");
+    fixesEl.innerHTML = "";
+    stepsEl.textContent = "Tap the word that is wrong";
+
+    var col = Pop.color(pos);
+    card.style.setProperty("--c", col[0]);
+    card.style.setProperty("--c-dark", col[1]);
+
+    words = item.sentence.split(/\s+/);
+    sentenceEl.innerHTML = "";
+    words.forEach(function(w, i){
+      if(i) sentenceEl.appendChild(document.createTextNode(" "));
+      var b = Pop.el("button", { "class":"w", text:w, "aria-label":"Word " + (i + 1) + ": " + w });
+      b.setAttribute("data-i", String(i));
+      b.addEventListener("click", function(){ tapWord(i, b); });
+      sentenceEl.appendChild(b);
+    });
+
+    counter.textContent = (pos + 1) + " / " + ITEMS.length;
+    bar.style.width = ((pos + 1) / ITEMS.length * 100) + "%";
+  }
+
+  /** stage 1: is this the word carrying the error? */
+  function tapWord(i, btn){
+    if(stage !== 1) return;
+    var item = current();
+    if(!item) return;
+    if(bare(words[i]) === bare(item.wrong)){
+      stage = 2;
+      foundIndex = i;
+      btn.classList.add("found");
+      stepsEl.textContent = "Now choose the fix (" + (KIND_LABEL[item.kind] || item.kind) + ")";
+      showFixes(item);
+      Pop.sparkle(btn);
+      Pop.speak("Found it. Now choose the fix.");
+      return;
+    }
+    btn.classList.add("wrong");
+    setTimeout(function(){ btn.classList.remove("wrong"); }, 430);
+    record(false);
+    Pop.speak("That word is right. Try another.");
+  }
+
+  function showFixes(item){
+    opts = [{ text:item.right, wrong:false }];
+    (item.wrongs || []).forEach(function(w){ opts.push({ text:w[0], wrong:w[1] }); });
+    opts = Pop.shuffle(opts);
+
+    fixesEl.innerHTML = "";
+    opts.forEach(function(o, i){
+      var b = Pop.el("button", { "class":"option", text:o.text, "aria-label":"Fix: " + o.text });
+      b.addEventListener("click", function(){ chooseFix(i, b); });
+      fixesEl.appendChild(b);
+    });
+    fixesEl.classList.remove("hidden");
+  }
+
+  /** stage 2: the correction itself */
+  function chooseFix(i, btn){
+    if(stage !== 2) return;
+    var item = current(), o = opts[i];
+    if(!item || !o) return;
+
+    if(!o.wrong){
+      stage = 3;
+      record(true);
+      btn.classList.add("correct");
+      Array.prototype.forEach.call(fixesEl.children, function(n){ if(n !== btn) n.classList.add("dim"); });
+      // show the corrected sentence in place
+      var fixed = words.slice();
+      if(foundIndex > -1) fixed[foundIndex] = refit(words[foundIndex], item.right);
+      sentenceEl.innerHTML = "";
+      fixed.forEach(function(w, i){
+        if(i) sentenceEl.appendChild(document.createTextNode(" "));
+        sentenceEl.appendChild(Pop.el("span", { "class":"w found", text:w }));
+      });
+      stepsEl.textContent = "Corrected";
+      score++; scoreEl.textContent = "⭐ " + score;
+      echoEl.innerHTML = "";
+      echoEl.appendChild(Pop.el("b", { text:"Rule: " }));
+      echoEl.appendChild(document.createTextNode(item.rule));
+      echoEl.classList.remove("hidden");
+      Pop.sparkle(card);
+      Pop.speak(fixed.join(" "));
+      setTimeout(function(){ go(1); }, 2200);
+      return;
+    }
+
+    btn.classList.add("wrong");
+    setTimeout(function(){ btn.classList.remove("wrong"); btn.classList.add("dim"); }, 430);
+    record(false);
+    echoEl.innerHTML = "";
+    echoEl.appendChild(Pop.el("b", { text: item.right + " — " }));
+    echoEl.appendChild(document.createTextNode(item.rule));
+    echoEl.appendChild(Pop.el("span", { "class":"slip", text:"\"" + o.text + "\": " + o.wrong }));
+    echoEl.classList.remove("hidden");
+    Pop.speak("Not quite. " + o.wrong + ".");
+  }
+
+  function go(dir){
+    if(!ITEMS.length) return;
+    pos = (pos + dir + ITEMS.length) % ITEMS.length;
+    newRound();
+  }
+
+  function hearIt(){
+    var item = current();
+    if(item) Pop.speak(item.sentence);
+  }
+
+  /* keyboard: 1-9 tap a word (stage 1) or pick a fix (stage 2) */
+  document.addEventListener("keydown", function(e){
+    if(e.key === "Backspace" || e.key === "Escape"){ e.preventDefault(); echoEl.classList.add("hidden"); return; }
+    if(/^[1-9]$/.test(e.key)){
+      var i = Number(e.key) - 1;
+      if(stage === 1){
+        var w = sentenceEl.children[i];
+        if(w){ e.preventDefault(); tapWord(i, w); }
+      } else if(stage === 2){
+        var f = fixesEl.children[i];
+        if(f){ e.preventDefault(); chooseFix(i, f); }
+      }
+    }
+  });
+
+  $("prevBtn").addEventListener("click", function(){ go(-1); });
+  $("nextBtn").addEventListener("click", function(){ go(1); });
+  $("hearBtn").addEventListener("click", hearIt);
+
+  var soundBtn = $("soundBtn");
+  soundBtn.setAttribute("aria-pressed", String(Pop.getSound()));
+  soundBtn.innerHTML = Pop.getSound() ? "🔊 Sound" : "🔇 Sound";
+  soundBtn.addEventListener("click", function(){
+    var on = !Pop.getSound(); Pop.setSound(on);
+    this.setAttribute("aria-pressed", String(on));
+    this.innerHTML = on ? "🔊 Sound" : "🔇 Sound";
+  });
+
+  Pop.onArrows(function(){ go(-1); }, function(){ go(1); }, hearIt);
+
+  function apply(data, triedFallback){
+    var list = (data && data.proofread) || [];
+    if(!list.length && !triedFallback && window.PopContent){
+      PopContent.load(FALLBACK, "spelling").then(function(d){ apply(d, true); }, function(){ apply(null, true); });
+      return;
+    }
+    ITEMS = list;
+    if(!ITEMS.length){
+      stepsEl.textContent = "No sentences loaded — check the content pack.";
+      return;
+    }
+    pos = 0;
+    newRound();
+  }
+
+  if(window.PopContent){
+    PopContent.load(PopContent.currentBand(), "spelling").then(apply, function(){ apply(null); });
+  } else {
+    apply(null);
+  }
+})();
+</script>
+</body>
+</html>

@@ -31,6 +31,7 @@
     reading: ["sightSets", "sentences", "stories", "passages"],
     maths: ["numberWords", "countObjects", "shapes"],
     words: ["animals", "colors", "firstWords"],
+    spelling: ["morphology", "spellRules", "homophones", "proofread"],
   };
   var BANDS = ["pre", "found", "y12", "y34", "y56"];
   var DEFAULT_BAND = "found";
