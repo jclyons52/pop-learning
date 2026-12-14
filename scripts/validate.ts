@@ -3,7 +3,15 @@
 // stale service-worker hash (the stale-cache bug). Exits non-zero on failure.
 // Run: deno run --allow-read tests/validate.js
 import "../shared/plan-core.js"; // sets globalThis.PopPlanCore
-import { appSlugs, computeAssetsHash, loadData, parsePrecache, readAssetsHash } from "./lib.ts";
+import {
+  appSlugs,
+  computeAssetsHash,
+  htmlPages,
+  loadData,
+  parsePrecache,
+  readAssetsHash,
+  scriptSrcs,
+} from "./lib.ts";
 
 const C = globalThis.PopPlanCore;
 const errors: string[] = [];
@@ -98,6 +106,17 @@ C.READING.concat(C.NUMBERS).forEach((stage) =>
     ok(C.GAMES[slug], `stage "${stage.name}" lists unknown game "${slug}"`);
   })
 );
+
+/* ---------------- script load order: pop.js needs profile-core.js first ------- */
+// Every page that loads shared/pop.js must load shared/profile-core.js before it,
+// or Pop.profile never exists and nothing records under the selected child.
+[...htmlPages(), "server.tsx"].forEach((rel) => {
+  const srcs = scriptSrcs(rel);
+  const core = srcs.findIndex((s) => s.endsWith("shared/profile-core.js"));
+  const pop = srcs.findIndex((s) => s.endsWith("shared/pop.js"));
+  if (pop < 0) return;
+  ok(core >= 0 && core < pop, `${rel} loads shared/pop.js without shared/profile-core.js before it`);
+});
 
 /* ---------------- service-worker hash guard (kills the stale-cache bug) ---------------- */
 const stamped = readAssetsHash();

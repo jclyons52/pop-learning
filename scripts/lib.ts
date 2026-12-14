@@ -49,3 +49,19 @@ export function appSlugs() {
     .filter((f) => f.endsWith(".html"))
     .map((f) => f.replace(/\.html$/, ""));
 }
+
+/** Every HTML page in the repo, root-relative: root pages + apps/*.html. */
+export function htmlPages() {
+  const pages = fs.readdirSync(ROOT).filter((f) => f.endsWith(".html")).map((f) => f);
+  for (const f of fs.readdirSync(path.join(ROOT, "apps"))) {
+    if (f.endsWith(".html")) pages.push("apps/" + f);
+  }
+  return pages.sort();
+}
+
+/** <script src="..."> paths of a page, in the order the browser runs them.
+    Works for .html pages and for the JSX server routes (same tag shape). */
+export function scriptSrcs(rel: string) {
+  const html = fs.readFileSync(path.join(ROOT, rel), "utf8");
+  return [...html.matchAll(/<script[^>]*\bsrc="([^"]+)"/g)].map((m) => m[1]);
+}

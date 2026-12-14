@@ -397,6 +397,7 @@ app.get("/dashboard/student/:id", authMiddleware, async (c) => {
 
   return c.html(
     <Layout title={`${student.name}'s Progress`}>
+      <script src="/shared/profile-core.js"></script>
       <script src="/shared/pop.js"></script>
       <script src="/shared/parent-ui.js"></script>
       <script
