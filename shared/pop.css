@@ -940,3 +940,13 @@ html .w.wrong {
   background: #a02c2c;
   color: #ffffff;
 }
+
+/* ---------- the hidden attribute, made to win ----------
+   A page that writes `.options{display:flex}` (or any other display) beats the
+   browser's own `[hidden]{display:none}` rule, so `el.hidden = true` silently
+   does nothing — the answer buttons stay on screen under a "type it" field.
+   Three pages had already worked around this one selector at a time; this is
+   the general rule, so a shared helper can rely on `hidden` meaning hidden. */
+[hidden] {
+  display: none !important;
+}

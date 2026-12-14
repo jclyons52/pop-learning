@@ -189,9 +189,12 @@
     card.innerHTML = '<span class="startbtn">▶ Start</span>';
   }
 
-  // tapping the card: start if idle, else (when finished) restart
+  // Tapping the card starts the sprint; once it is running the card is the
+  // word itself, so a tap (or Enter, which the browser delivers as a click on
+  // a focused button) marks it read — the same thing the key map's confirm does.
   card.addEventListener("click", function(){
-    if(!running) start();
+    if(running) got();
+    else start();
   });
 
   gotBtn.addEventListener("click", function(e){ e.stopPropagation(); got(); });
