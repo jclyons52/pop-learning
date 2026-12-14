@@ -19,7 +19,9 @@
 
   // Per-learner storage parts. `plan` is the cached daily plan: it is built from
   // one learner's progress, so it must not be shared between children either.
-  var PARTS = ["progress", "activity", "streak", "overrides", "voice", "studentId", "plan"];
+  // `best` holds personal records per game (Table Dash's sprint best), which
+  // belong to the child who set them, not to the device.
+  var PARTS = ["progress", "activity", "streak", "overrides", "voice", "studentId", "plan", "best"];
 
   // Keys the single-learner version wrote. Still read as a fallback for one
   // release so a device mid-upgrade loses nothing.

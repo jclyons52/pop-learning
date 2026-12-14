@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Money &amp; Time · Pop Learning</title>
+<link rel="stylesheet" href="../shared/pop.css" />
+<style>
+  #card{ aspect-ratio:auto; width:min(92vw, 640px); min-height:clamp(180px,28vh,230px); padding:clamp(12px,3vw,18px); gap:10px; cursor:default; }
+  .plate{
+    width:100%; background:rgba(255,255,255,.96); border-radius:14px;
+    padding:clamp(14px,3.4vw,20px); display:flex; flex-direction:column;
+    align-items:center; gap:12px;
+  }
+  .prompt{
+    font-family:var(--font); font-size:clamp(1.05rem,4.6vw,1.4rem); font-weight:700; line-height:1.4;
+    color:var(--ink); text-align:center; max-width:38rem;
+  }
+  .timetable{ width:100%; max-width:26rem; border-collapse:collapse; font-family:var(--font); }
+  .timetable caption{ caption-side:top; font-size:.78rem; font-weight:700; letter-spacing:.05em; text-transform:uppercase; color:var(--ink-soft); padding-bottom:6px; }
+  .timetable th, .timetable td{ border-bottom:1px solid rgba(43,36,64,.14); padding:6px 8px; font-size:clamp(.8rem,3.4vw,.95rem); text-align:center; }
+  .timetable th{ font-weight:700; color:var(--ink); }
+  .timetable td{ font-weight:600; color:var(--ink); font-variant-numeric:tabular-nums; }
+  .timetable tbody th{ text-align:left; color:var(--ink-soft); }
+  .explain{
+    font-size:clamp(.85rem,3.4vw,.98rem); font-weight:600; color:var(--ink-soft); line-height:1.5;
+    text-align:center; max-width:36rem;
+  }
+  .explain.hidden{ display:none; }
+
+  .options{
+    display:grid; grid-template-columns:repeat(2, minmax(0,1fr));
+    gap:clamp(9px,2.6vw,14px); width:min(94vw, 640px);
+  }
+  .option{
+    border:none; cursor:pointer; position:relative;
+    background:#fff; color:var(--ink); font-family:var(--font); font-weight:700;
+    font-size:clamp(1.25rem,5.6vw,1.7rem); line-height:1.15;
+    border-radius:18px; padding:clamp(15px,4vw,21px) 12px;
+    box-shadow:0 6px 0 var(--shadow);
+    display:grid; place-items:center;
+    font-variant-numeric:tabular-nums;
+    transition:transform .1s ease, box-shadow .1s ease, background .15s ease, opacity .2s ease;
+  }
+  .option .key{ position:absolute; top:6px; left:9px; font-size:.7rem; font-weight:700; color:var(--ink-soft); }
+  .option.wide{ grid-column:1 / -1; }
+  .option:active{ transform:translateY(5px); box-shadow:0 1px 0 var(--shadow); }
+  .option:focus-visible{ outline:3px solid #4DABF7; outline-offset:2px; }
+  .option.correct{ background:#37B24D; color:#fff; box-shadow:0 6px 0 #2B8A3E; animation:pop .42s cubic-bezier(.34,1.56,.64,1); }
+  .option.correct .key{ color:rgba(255,255,255,.8); }
+  .option.wrong{ background:#FA5252; color:#fff; box-shadow:0 6px 0 #D23B3B; animation:shake .4s; }
+  .option.dim{ opacity:.35; pointer-events:none; }
+  @keyframes shake{ 0%,100%{ transform:translateX(0); } 20%{ transform:translateX(-7px); } 40%{ transform:translateX(7px); } 60%{ transform:translateX(-5px); } 80%{ transform:translateX(5px); } }
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <a class="home" href="../index.html" aria-label="Back to all apps">🏠</a>
+      <div class="titles">
+        <h1>Money&nbsp;<span>&amp; Time</span></h1>
+        <p>Change from $20, elapsed time, 12 and 24-hour clocks, timetables</p>
+      </div>
+    </div>
+    <div class="controls">
+      <button class="ctrl" id="soundBtn" aria-pressed="true" aria-label="Toggle sound">🔊 Sound</button>
+    </div>
+  </header>
+
+  <main class="stage">
+    <div class="card" id="card" aria-live="polite">
+      <div class="plate">
+        <div class="prompt" id="prompt">How much change?</div>
+        <div id="tableWrap"></div>
+        <div class="explain hidden" id="explain"></div>
+      </div>
+    </div>
+
+    <div class="options" id="options" role="group" aria-label="Choose the answer"></div>
+
+    <div class="tap-hint" id="hint">Tap the answer — or press 1, 2, 3 or 4</div>
+  </main>
+
+  <footer class="bottom">
+    <div class="scorebar">
+      <span class="score" id="score">⭐ 0</span>
+      <span class="counter" id="counter">0 / 10</span>
+    </div>
+    <div class="progress"><i id="bar"></i></div>
+  </footer>
+
+<script src="../shared/profile-core.js"></script>
+<script src="../shared/pop.js"></script>
+<script src="../shared/maths-core.js"></script>
+<script>
+(function(){
+  "use strict";
+  var $ = Pop.$;
+  var GID = "money";
+  var CORE = window.PopMathsCore;
+  var ROUND = 10;
+
+  var q = null, locked = false, recorded = false;
+  var score = 0, roundRight = 0;
+
+  var card=$("card"), promptEl=$("prompt"), tableWrap=$("tableWrap"), explainEl=$("explain"),
+      optionsEl=$("options"), hint=$("hint"), scoreEl=$("score"), counterEl=$("counter"), bar=$("bar");
+
+  /** Speech for money and clock text: symbols become words. */
+  function sayText(text){
+    return String(text)
+      .replace(/\$/g, " dollars ")
+      .replace(/−/g, " minus ")
+      .replace(/=/g, " equals ")
+      .replace(/:/g, " ")
+      .replace(/am/g, " A M")
+      .replace(/pm/g, " P M")
+      .replace(/\?/g, "");
+  }
+
+  /** The timetable a reading question is about: stops across, buses down. */
+  function renderTimetable(t){
+    var table = Pop.el("table", { "class":"timetable" });
+    table.appendChild(Pop.el("caption", { text:"Timetable" }));
+    var head = Pop.el("thead");
+    var headRow = Pop.el("tr");
+    headRow.appendChild(Pop.el("th", { text:"Bus" }));
+    t.stops.forEach(function(stop){ headRow.appendChild(Pop.el("th", { text:stop })); });
+    head.appendChild(headRow);
+    table.appendChild(head);
+    var body = Pop.el("tbody");
+    t.rows.forEach(function(row){
+      var tr = Pop.el("tr");
+      tr.appendChild(Pop.el("th", { text:row.label }));
+      row.times.forEach(function(time){ tr.appendChild(Pop.el("td", { text:time })); });
+      body.appendChild(tr);
+    });
+    table.appendChild(body);
+    return table;
+  }
+
+  function newQuestion(){
+    recorded = false;
+    locked = false;
+    q = CORE.moneyTimeQuestion(Math.random);
+    promptEl.textContent = q.prompt;
+
+    tableWrap.innerHTML = "";
+    if(q.timetable) tableWrap.appendChild(renderTimetable(q.timetable));
+
+    explainEl.textContent = "";
+    explainEl.classList.add("hidden");
+
+    optionsEl.innerHTML = "";
+    q.options.forEach(function(opt, i){
+      var b = Pop.el("button", { "class":"option", type:"button", "aria-label":"Answer " + (i + 1) + ": " + opt });
+      b.appendChild(Pop.el("span", { "class":"key", text:String(i + 1) }));
+      b.appendChild(Pop.el("span", { text:opt }));
+      b.addEventListener("click", function(){ choose(i, b); });
+      optionsEl.appendChild(b);
+    });
+
+    hint.textContent = "Tap the answer — or press 1, 2, 3 or 4";
+    updateHud();
+    Pop.speak(sayText(q.prompt));
+  }
+
+  function choose(i, btn){
+    if(!q || locked) return;
+    var ok = q.options[i] === q.answer;
+    if(!recorded){
+      recorded = true; // first attempt only
+      Pop.progress.record(GID, q.key, ok);
+    }
+    if(ok){
+      locked = true;
+      btn.classList.add("correct");
+      Array.prototype.forEach.call(optionsEl.children, function(n){ if(n !== btn) n.classList.add("dim"); });
+      score++;
+      roundRight++;
+      scoreEl.textContent = "⭐ " + score;
+      if(roundRight >= ROUND){
+        Pop.sparkle(card);
+        Pop.speak("Ten in a row. Here comes another round.");
+        roundRight = 0;
+      }
+      updateHud();
+      setTimeout(newQuestion, 1000);
+      return;
+    }
+    btn.classList.add("wrong");
+    setTimeout(function(){ btn.classList.remove("wrong"); btn.classList.add("dim"); }, 400);
+    explainEl.innerHTML = "";
+    q.explain.forEach(function(line){
+      explainEl.appendChild(Pop.el("div", { text:line }));
+    });
+    explainEl.classList.remove("hidden");
+    hint.textContent = "Read the working, then try again.";
+    Pop.speak(sayText(q.explain[0]));
+  }
+
+  function updateHud(){
+    counterEl.textContent = roundRight + " / " + ROUND;
+    bar.style.width = Math.round(roundRight / ROUND * 100) + "%";
+  }
+
+  document.addEventListener("keydown", function(e){
+    if(/^[1-4]$/.test(e.key)){
+      var btn = optionsEl.children[Number(e.key) - 1];
+      if(btn){ e.preventDefault(); btn.click(); }
+      return;
+    }
+    if(e.key === "Enter" || e.key === " "){
+      if(document.activeElement && document.activeElement.tagName === "BUTTON") return;
+      e.preventDefault();
+      if(q) Pop.speak(sayText(q.prompt));
+    }
+  });
+
+  var soundBtn = $("soundBtn");
+  soundBtn.setAttribute("aria-pressed", String(Pop.getSound()));
+  soundBtn.innerHTML = Pop.getSound() ? "🔊 Sound" : "🔇 Sound";
+  soundBtn.addEventListener("click", function(){
+    var on = !Pop.getSound();
+    Pop.setSound(on);
+    this.setAttribute("aria-pressed", String(on));
+    this.innerHTML = on ? "🔊 Sound" : "🔇 Sound";
+  });
+
+  newQuestion();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Table Dash · Pop Learning</title>
+<link rel="stylesheet" href="../shared/pop.css" />
+<style>
+  #card{ aspect-ratio:auto; width:min(92vw, 620px); min-height:clamp(180px,28vh,230px); padding:clamp(12px,3vw,18px); gap:10px; cursor:default; }
+  /* light plate: the card itself is a dark block in the studio look */
+  .plate{
+    width:100%; background:rgba(255,255,255,.96); border-radius:14px;
+    padding:clamp(14px,3.4vw,22px); display:flex; flex-direction:column;
+    align-items:center; gap:10px; min-height:0;
+  }
+  .prompt{
+    font-family:var(--font); font-size:clamp(2rem,10vw,3.2rem); font-weight:800; line-height:1.1;
+    color:var(--ink); letter-spacing:.01em;
+  }
+  .family{
+    font-size:clamp(.85rem,3.4vw,.98rem); font-weight:600; color:var(--ink-soft);
+    line-height:1.5; text-align:center; max-width:34rem;
+  }
+  .family.hidden{ display:none; }
+  .family b{ color:var(--ink); }
+
+  .options{
+    display:grid; grid-template-columns:repeat(2, minmax(0,1fr));
+    gap:clamp(9px,2.6vw,14px); width:min(94vw, 620px);
+  }
+  .option{
+    border:none; cursor:pointer; position:relative;
+    background:#fff; color:var(--ink); font-family:var(--font); font-weight:700;
+    font-size:clamp(1.5rem,7vw,2rem); line-height:1;
+    border-radius:18px; padding:clamp(16px,4.4vw,22px) 14px;
+    box-shadow:0 6px 0 var(--shadow);
+    transition:transform .1s ease, box-shadow .1s ease, background .15s ease, opacity .2s ease;
+  }
+  .option .key{
+    position:absolute; top:7px; left:9px; font-size:.72rem; font-weight:700;
+    color:var(--ink-soft); letter-spacing:.05em;
+  }
+  .option:active{ transform:translateY(5px); box-shadow:0 1px 0 var(--shadow); }
+  .option:focus-visible{ outline:3px solid #4DABF7; outline-offset:2px; }
+  .option.correct{ background:#37B24D; color:#fff; box-shadow:0 6px 0 #2B8A3E; animation:pop .42s cubic-bezier(.34,1.56,.64,1); }
+  .option.correct .key{ color:rgba(255,255,255,.75); }
+  .option.wrong{ background:#FA5252; color:#fff; box-shadow:0 6px 0 #D23B3B; animation:shake .4s; }
+  .option.dim{ opacity:.35; pointer-events:none; }
+  .option.wide{ grid-column:1 / -1; }
+  @keyframes shake{ 0%,100%{ transform:translateX(0); } 20%{ transform:translateX(-7px); } 40%{ transform:translateX(7px); } 60%{ transform:translateX(-5px); } 80%{ transform:translateX(5px); } }
+
+  /* per-table mastery strip: a chip per table, filled by accuracy */
+  .tables{
+    display:flex; flex-wrap:wrap; gap:6px; justify-content:center;
+    width:min(94vw, 620px);
+  }
+  .tbl{
+    border:1px solid var(--line, #E4E4E0); cursor:pointer; background:#fff; color:var(--ink);
+    font-family:var(--font); font-weight:700; font-size:.82rem; line-height:1;
+    border-radius:8px; padding:6px 7px 5px; min-width:38px;
+    display:flex; flex-direction:column; align-items:center; gap:4px;
+  }
+  .tbl:focus-visible{ outline:2px solid #4DABF7; outline-offset:1px; }
+  .tbl.sel{ background:var(--ink); border-color:var(--ink); color:#fff; }
+  .tbl .mini{ display:block; width:100%; height:4px; border-radius:2px; background:#E7E5DF; overflow:hidden; }
+  .tbl .mini i{ display:block; height:100%; width:0; background:#37B24D; }
+  .tbl.sel .mini{ background:rgba(255,255,255,.28); }
+  .tbl.sel .mini i{ background:#8CE99A; }
+  .tbl.cold .mini i{ background:#CED4DA; }
+
+  .tap-hint{ text-align:center; }
+  html[data-theme="studio"] .tap-hint{ font-size:.84rem; }
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <a class="home" href="../index.html" aria-label="Back to all apps">🏠</a>
+      <div class="titles">
+        <h1>Table&nbsp;<span>Dash</span></h1>
+        <p>Times tables 2 to 12 — and the division facts that go with them</p>
+      </div>
+    </div>
+    <div class="controls">
+      <button class="ctrl" id="modeBtn" aria-label="Switch between practice and the 60 second sprint">Practice</button>
+      <button class="ctrl" id="soundBtn" aria-pressed="true" aria-label="Toggle sound">🔊 Sound</button>
+    </div>
+  </header>
+
+  <main class="stage">
+    <div class="card" id="card" aria-live="polite">
+      <div class="plate">
+        <div class="prompt" id="prompt">7 × 8 = ?</div>
+        <div class="family hidden" id="family"></div>
+      </div>
+    </div>
+
+    <div class="options" id="options" role="group" aria-label="Choose the answer"></div>
+
+    <div class="tables" id="tables" role="group" aria-label="Practise one table"></div>
+
+    <div class="tap-hint" id="hint">Tap the answer — or press 1, 2, 3 or 4</div>
+  </main>
+
+  <footer class="bottom">
+    <div class="scorebar">
+      <span class="score" id="score">⭐ 0</span>
+      <span class="counter" id="counter">0 / 10</span>
+    </div>
+    <div class="progress"><i id="bar"></i></div>
+  </footer>
+
+<script src="../shared/profile-core.js"></script>
+<script src="../shared/pop.js"></script>
+<script src="../shared/maths-core.js"></script>
+<script>
+(function(){
+  "use strict";
+  var $ = Pop.$;
+  var GID = "tables";
+  var CORE = window.PopMathsCore;
+  var ROUND = 10;          // questions in one practice round
+  var SPRINT = 60;         // seconds in sprint mode
+
+  var mode = "practice";   // practice | sprint
+  var focus = 0;           // 0 = every table, otherwise the table being practised
+  var q = null, locked = false, recorded = false, finished = false;
+  var score = 0, roundRight = 0, sprintLeft = SPRINT, timer = null, best = 0;
+
+  var card=$("card"), promptEl=$("prompt"), familyEl=$("family"), optionsEl=$("options"),
+      tablesEl=$("tables"), hint=$("hint"), scoreEl=$("score"), counterEl=$("counter"), bar=$("bar"),
+      modeBtn=$("modeBtn");
+
+  /** Speech for maths text: the operators are symbols on screen, words in the ear. */
+  function sayText(text){
+    return String(text)
+      .replace(/×/g, " times ")
+      .replace(/÷/g, " divided by ")
+      .replace(/−/g, " minus ")
+      .replace(/=/g, " equals ")
+      .replace(/\?/g, "");
+  }
+
+  /* ---------- personal best (per learner, via the `best` profile part) ---------- */
+  function loadBest(){
+    try {
+      var all = JSON.parse(Pop.profile.read("best") || "{}");
+      best = Number(all.tables) || 0;
+    } catch(e){ best = 0; }
+  }
+  function saveBest(n){
+    try {
+      var all = JSON.parse(Pop.profile.read("best") || "{}");
+      all.tables = n;
+      Pop.profile.write("best", JSON.stringify(all));
+    } catch(e){}
+  }
+
+  /* ---------- per-table mastery strip ---------- */
+  function showTables(){
+    var all = Pop.progress.all();
+    var rows = CORE.tablesMastery(all.tables || {});
+    tablesEl.innerHTML = "";
+    var allChip = Pop.el("button", { "class":"tbl" + (focus ? "" : " sel"), type:"button", text:"All" });
+    allChip.setAttribute("aria-label", "Practise every table");
+    allChip.addEventListener("click", function(){ setFocus(0); });
+    tablesEl.appendChild(allChip);
+    rows.forEach(function(r){
+      var chip = Pop.el("button", {
+        "class": "tbl" + (focus === r.table ? " sel" : "") + (r.seen ? "" : " cold"),
+        type: "button"
+      });
+      chip.appendChild(Pop.el("span", { text: String(r.table) }));
+      var mini = Pop.el("span", { "class":"mini" });
+      var fill = Pop.el("i");
+      fill.style.width = Math.round(r.acc * 100) + "%";
+      mini.appendChild(fill);
+      chip.appendChild(mini);
+      var label = r.seen
+        ? r.table + " times table: " + r.right + " of " + r.seen + " right"
+        : r.table + " times table: not tried yet";
+      chip.setAttribute("aria-label", label);
+      chip.title = label;
+      chip.addEventListener("click", function(){ setFocus(r.table); });
+      tablesEl.appendChild(chip);
+    });
+  }
+  function setFocus(table){
+    focus = table;
+    showTables();
+    newQuestion();
+  }
+
+  /* ---------- one question ---------- */
+  function newQuestion(){
+    if(finished) return;
+    recorded = false;
+    locked = false;
+    q = CORE.tablesFact(Math.random, focus || undefined);
+    promptEl.textContent = q.prompt;
+    familyEl.textContent = "";
+    familyEl.classList.add("hidden");
+    optionsEl.innerHTML = "";
+    q.options.forEach(function(opt, i){
+      var b = Pop.el("button", { "class":"option", type:"button", "aria-label":"Answer " + (i + 1) + ": " + opt });
+      b.appendChild(Pop.el("span", { "class":"key", text:String(i + 1) }));
+      b.appendChild(Pop.el("span", { text:opt }));
+      b.addEventListener("click", function(){ choose(i, b); });
+      optionsEl.appendChild(b);
+    });
+    hint.textContent = "Tap the answer — or press 1, 2, 3 or 4";
+    updateHud();
+    Pop.speak(sayText(q.prompt));
+  }
+
+  function choose(i, btn){
+    if(!q || locked || finished) return;
+    var ok = q.options[i] === q.answer;
+    if(!recorded){
+      recorded = true; // first attempt only: a retry must not count twice
+      Pop.progress.record(GID, q.key, ok);
+    }
+    if(ok){
+      locked = true;
+      btn.classList.add("correct");
+      Array.prototype.forEach.call(optionsEl.children, function(n){ if(n !== btn) n.classList.add("dim"); });
+      score++;
+      scoreEl.textContent = "⭐ " + score;
+      if(mode === "practice"){
+        roundRight++;
+        if(roundRight >= ROUND){
+          Pop.sparkle(card);
+          Pop.speak("Ten in a row. Here comes another round.");
+          roundRight = 0;
+        }
+      }
+      updateHud();
+      showTables();
+      setTimeout(newQuestion, mode === "sprint" ? 520 : 900);
+      return;
+    }
+    btn.classList.add("wrong");
+    setTimeout(function(){ btn.classList.remove("wrong"); btn.classList.add("dim"); }, 400);
+    // the fact family is the correction: 3 × 4 = 4 × 3 = 12 ÷ 3 = 12 ÷ 4
+    familyEl.innerHTML = "";
+    familyEl.appendChild(Pop.el("span", { "class":"fam", text:q.family.join("   ·   ") }));
+    familyEl.classList.remove("hidden");
+    hint.textContent = "Look at the whole family, then try again.";
+    Pop.speak("Not quite. " + sayText(q.family[0]) + ". " + sayText(q.family[2]) + ".");
+    showTables();
+  }
+
+  function updateHud(){
+    if(mode === "sprint"){
+      counterEl.textContent = "⏱ " + sprintLeft + "s";
+      bar.style.width = Math.round(sprintLeft / SPRINT * 100) + "%";
+    } else {
+      counterEl.textContent = roundRight + " / " + ROUND;
+      bar.style.width = Math.round(roundRight / ROUND * 100) + "%";
+    }
+  }
+
+  /* ---------- modes ---------- */
+  function setMode(next){
+    mode = next;
+    finished = false;
+    if(timer){ clearInterval(timer); timer = null; }
+    score = 0; roundRight = 0; sprintLeft = SPRINT;
+    scoreEl.textContent = "⭐ 0";
+    modeBtn.textContent = mode === "sprint" ? "Sprint 60s" : "Practice";
+    hint.textContent = mode === "sprint"
+      ? "Sprint: answer as many as you can in 60 seconds."
+      : "Tap the answer — or press 1, 2, 3 or 4";
+    if(mode === "sprint"){
+      timer = setInterval(function(){
+        sprintLeft--;
+        updateHud();
+        if(sprintLeft <= 0) endSprint();
+      }, 1000);
+      Pop.speak("Sprint. Sixty seconds. Go.");
+    }
+    newQuestion();
+  }
+
+  function endSprint(){
+    finished = true;
+    locked = true;
+    if(timer){ clearInterval(timer); timer = null; }
+    var record = score > best;
+    if(record){
+      best = score;
+      saveBest(best);
+    }
+    promptEl.textContent = score + " in 60 seconds";
+    familyEl.innerHTML = "";
+    familyEl.appendChild(Pop.el("b", { text: record ? "New personal best! " : "Personal best: " }));
+    familyEl.appendChild(document.createTextNode(String(best)));
+    familyEl.classList.remove("hidden");
+    optionsEl.innerHTML = "";
+    var again = Pop.el("button", { "class":"option wide", type:"button", text:"Go again" });
+    again.addEventListener("click", function(){ setMode("sprint"); });
+    optionsEl.appendChild(again);
+    hint.textContent = record ? "You beat your best — nicely done." : "Tap go again for another sprint.";
+    counterEl.textContent = "⏱ 0s";
+    bar.style.width = "0%";
+    Pop.sparkle(card);
+    Pop.speak(record ? "New personal best. " + score + " correct." : "Sprint over. " + score + " correct.");
+  }
+
+  /* ---------- controls ---------- */
+  modeBtn.addEventListener("click", function(){
+    setMode(mode === "sprint" ? "practice" : "sprint");
+  });
+
+  /* keyboard: 1-4 answer, Enter or space repeats the question */
+  document.addEventListener("keydown", function(e){
+    if(/^[1-4]$/.test(e.key)){
+      var i = Number(e.key) - 1;
+      var btn = optionsEl.children[i];
+      if(btn){
+        e.preventDefault();
+        btn.click();
+      }
+      return;
+    }
+    if(e.key === "Enter" || e.key === " "){
+      if(document.activeElement && document.activeElement.tagName === "BUTTON") return;
+      e.preventDefault();
+      if(q && !finished) Pop.speak(sayText(q.prompt));
+    }
+  });
+
+  var soundBtn = $("soundBtn");
+  soundBtn.setAttribute("aria-pressed", String(Pop.getSound()));
+  soundBtn.innerHTML = Pop.getSound() ? "🔊 Sound" : "🔇 Sound";
+  soundBtn.addEventListener("click", function(){
+    var on = !Pop.getSound();
+    Pop.setSound(on);
+    this.setAttribute("aria-pressed", String(on));
+    this.innerHTML = on ? "🔊 Sound" : "🔇 Sound";
+  });
+
+  loadBest();
+  showTables();
+  newQuestion();
+})();
+</script>
+</body>
+</html>

@@ -59,6 +59,11 @@
     "add-take": { name: "Add & Take", gid: "addtake", kind: "recall" },
     "skip-count": { name: "Skip Count", gid: "skip", kind: "recall" },
     "shapes": { name: "Shape Pop", gid: "shapes", kind: "recall" },
+    // Year 3-6 numeracy: fact fluency, fractions, money/time and two-step problems
+    "table-dash": { name: "Table Dash", gid: "tables", kind: "recall" },
+    "fraction-pop": { name: "Fraction Pop", gid: "fraction", kind: "recall" },
+    "money-time": { name: "Money & Time", gid: "money", kind: "recall" },
+    "word-problems": { name: "Word Problems", gid: "wordproblems", kind: "recall" },
   };
 
   /* ---------- age bands ----------
@@ -142,7 +147,10 @@
       ],
       numbers: [
         { name: "Add & Take", games: ["add-take", "make-ten"] },
-        { name: "Skip Counting", games: ["skip-count", "quick-count"] },
+        { name: "Times Tables", games: ["table-dash", "skip-count"] },
+        { name: "Fractions & Percent", games: ["fraction-pop", "table-dash"] },
+        { name: "Money & Time", games: ["money-time", "quick-count"] },
+        { name: "Word Problems", games: ["word-problems", "money-time"] },
         { name: "Shape & Space", games: ["shapes"] },
       ],
     },
@@ -160,6 +168,10 @@
       ],
       numbers: [
         { name: "Number Facts", games: ["add-take", "make-ten", "skip-count"] },
+        { name: "Times Tables", games: ["table-dash", "skip-count"] },
+        { name: "Fractions & Percent", games: ["fraction-pop", "table-dash"] },
+        { name: "Money & Time", games: ["money-time", "word-problems"] },
+        { name: "Word Problems", games: ["word-problems", "fraction-pop"] },
         { name: "Quantities & Shape", games: ["quick-count", "shapes"] },
       ],
     },

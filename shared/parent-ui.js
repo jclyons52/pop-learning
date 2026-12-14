@@ -19,6 +19,10 @@
     "speed": "Speed Words",
     "story": "Story Pop",
     "magic-e": "Magic e",
+    "tables": "Table Dash",
+    "fraction": "Fraction Pop",
+    "money": "Money & Time",
+    "wordproblems": "Word Problems",
   };
 
   function prettify(id) {
@@ -266,7 +270,92 @@
       container.appendChild(compPanel);
     }
 
-    // --- 6) Reassuring note ---
+    // --- 6) Maths: the individual facts that are not yet secure ---
+    // The Year 3-6 number games record one entry per ITEM, keyed by the fact or
+    // question itself ("7 × 8 = 56", "1/2 + 1/4" style; see shared/maths-core.js),
+    // so a grown-up can name the wobbly facts instead of reading an average.
+    // A fact counts as not yet secure below MASTER_ACC (0.75), the same bar the
+    // plan uses to decide a game is mastered. The panel only appears once one of
+    // these games has been played — an empty table would promise nothing.
+    var MATHS_GAMES = [
+      ["tables", "Table Dash"],
+      ["fraction", "Fraction Pop"],
+      ["money", "Money & Time"],
+      ["wordproblems", "Word Problems"],
+    ];
+    var shakyItems = [];
+    var mathsTried = 0;
+    MATHS_GAMES.forEach(function (pair) {
+      var game = progress[pair[0]] || {};
+      for (var itemKey in game) {
+        if (!game.hasOwnProperty(itemKey)) continue;
+        var s = game[itemKey].seen || 0;
+        if (!s) continue;
+        var accItem = (game[itemKey].right || 0) / s;
+        mathsTried++;
+        if (accItem >= 0.75) continue;
+        shakyItems.push({
+          game: pair[1],
+          text: itemKey,
+          right: game[itemKey].right || 0,
+          seen: s,
+          acc: accItem,
+        });
+      }
+    });
+
+    if (mathsTried > 0) {
+      shakyItems.sort(function (a, b) {
+        return a.acc - b.acc || b.seen - a.seen;
+      });
+      var shown = shakyItems.slice(0, 12);
+      var mathsPanel = Pop.el("section", { "class": "panel", style: "margin-top: clamp(16px, 3vh, 24px);" });
+      mathsPanel.appendChild(Pop.el("h2", { text: "🔢 Maths: not yet secure" }));
+      mathsPanel.appendChild(
+        Pop.el("p", {
+          "class": "sub",
+          text: "The individual times-table facts, fractions and money/time questions that need another go.",
+        }),
+      );
+
+      var mathsTable = Pop.el("table", { "class": "games" });
+      mathsTable.innerHTML =
+        '<thead><tr><th>Item</th><th>Game</th><th class="right">Right</th><th class="right">Tries</th></tr></thead>';
+      var mathsBody = Pop.el("tbody");
+      if (!shown.length) {
+        var okRow = Pop.el("tr");
+        var okCell = Pop.el("td", {
+          "class": "empty",
+          text:
+            "Every maths item tried so far is secure. Nicely done — a new game or a harder level will find more.",
+        });
+        okCell.setAttribute("colspan", "4");
+        okRow.appendChild(okCell);
+        mathsBody.appendChild(okRow);
+      }
+      shown.forEach(function (item) {
+        var tr = Pop.el("tr");
+        tr.appendChild(Pop.el("td", { "class": "name", text: item.text }));
+        tr.appendChild(Pop.el("td", { text: item.game }));
+        tr.appendChild(Pop.el("td", { "class": "right", text: String(item.right) }));
+        tr.appendChild(Pop.el("td", { "class": "right", text: String(item.seen) }));
+        mathsBody.appendChild(tr);
+      });
+      mathsTable.appendChild(mathsBody);
+      mathsPanel.appendChild(mathsTable);
+      mathsPanel.appendChild(Pop.el("p", {
+        "class": "shelf-caption",
+        text: shakyItems.length > shown.length
+          ? "Showing the " + shown.length + " wobbliest of " + shakyItems.length +
+            " — a quick Table Dash round on the table that comes up most will move it."
+          : (shakyItems.length
+            ? "Little and often: replaying just these is worth more than a long session."
+            : "Nothing shaky on record."),
+      }));
+      container.appendChild(mathsPanel);
+    }
+
+    // --- 7) Reassuring note ---
     var note = Pop.el("section", { "class": "note", style: "margin-top: clamp(16px, 3vh, 24px);" });
     note.innerHTML =
       "<b>How to use Pop Learning:</b> little and often works best — a few minutes a day beats a long session. Celebrate the effort rather than the score, and let her tap freely and explore; there's no way to get it wrong here. The numbers above are just for you — they're a gentle guide, not a report card.";
