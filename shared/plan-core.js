@@ -16,12 +16,13 @@
 /** @typedef {{ name:string, gid:(string|null), kind:GameKind }} Game */
 /** @typedef {{ last:(string|null), count:number }} StreakState */
 /** @typedef {{ date:string, steps:Array<[string,string]> }} Plan */
-/** @typedef {{ progress:ProgressMap, activity:ActivityMap, overrides:Overrides, today:string, rng?:(()=>number) }} PlanState */
+/** @typedef {{ progress:ProgressMap, activity:ActivityMap, overrides:Overrides, today:string, band?:string, rng?:(()=>number) }} PlanState */
+/** @typedef {{ key:string, label:string, ages:string, steps:number, reading:Stage[], numbers:Stage[] }} Band */
 
 (function () {
   "use strict";
 
-  var STEPS_PER_DAY = 4; // ~10 minutes
+  var STEPS_PER_DAY = 4; // the `found` band's session length; other bands set their own
   var DONE_HITS = 3; // interactions in a game today = "played it"
   var MASTER_SEEN = 10; // recall game: attempts before mastery counts
   var MASTER_ACC = 0.75; // recall game: accuracy for mastery
@@ -56,6 +57,12 @@
     "shapes": { name: "Shape Pop", gid: "shapes", kind: "recall" },
   };
 
+  /* ---------- age bands ----------
+     One engine, five levels. A band is a whole curriculum for one age: its own
+     reading ladder, numbers ladder and session length. `plan.js` reads the
+     selected band off the profile; everything else (stages, warm-up/stretch
+     picks, how many steps) falls out of the band below. */
+
   /** @type {Stage[]} */
   var READING = [
     { name: "Sounds & Letters", games: ["alphabet-pop", "sound-match", "first-sounds", "letter-trace"] },
@@ -71,6 +78,90 @@
     { name: "Patterns & Shapes", games: ["skip-count", "shapes"] },
   ];
 
+  /** @type {Record<string, Band>} */
+  var BANDS = {
+    // 3-4: naming, colours, letters as pictures, counting by rote. No blending.
+    pre: {
+      key: "pre",
+      label: "Pre-reader",
+      ages: "3-4",
+      steps: 3,
+      reading: [
+        { name: "Naming & Colours", games: ["animal-pop", "color-pop", "alphabet-pop"] },
+        { name: "Letters & Sounds", games: ["where-is-it", "letter-trace", "sound-match"] },
+        { name: "First Sounds", games: ["first-sounds", "sound-it-out"] },
+      ],
+      numbers: [
+        { name: "Counting", games: ["counting-pop", "quick-count"] },
+        { name: "Shapes", games: ["shapes"] },
+      ],
+    },
+    // 5-6: the original Foundation curriculum, unchanged.
+    found: {
+      key: "found",
+      label: "Foundation",
+      ages: "5-6",
+      steps: STEPS_PER_DAY,
+      reading: READING,
+      numbers: NUMBERS,
+    },
+    // 6-8: blending is assumed; the work is patterns, sight words and fluency.
+    y12: {
+      key: "y12",
+      label: "Year 1-2",
+      ages: "6-8",
+      steps: 4,
+      reading: [
+        { name: "Blending Words", games: ["sound-it-out", "spell-it", "word-families", "rhyme-time"] },
+        { name: "First Reading", games: ["sentence-pop", "sight-words"] },
+        { name: "Letter Patterns", games: ["digraphs", "blends", "magic-e"] },
+        { name: "Reading & Fluency", games: ["story-pop", "speed-words", "phonics-check"] },
+      ],
+      numbers: [
+        { name: "Bonds & Facts", games: ["make-ten", "add-take", "counting-pop"] },
+        { name: "Patterns & Shapes", games: ["skip-count", "quick-count", "shapes"] },
+      ],
+    },
+    // 8-10: spelling patterns, vowel teams, comprehension, number facts.
+    y34: {
+      key: "y34",
+      label: "Year 3-4",
+      ages: "8-10",
+      steps: 5,
+      reading: [
+        { name: "Letter Patterns", games: ["digraphs", "blends", "magic-e"] },
+        { name: "Vowel Teams", games: ["vowel-teams", "magic-e", "digraphs"] },
+        { name: "Fluency & Meaning", games: ["speed-words", "story-pop", "sight-words"] },
+        { name: "Spelling & Check", games: ["spell-it", "phonics-check"] },
+      ],
+      numbers: [
+        { name: "Add & Take", games: ["add-take", "make-ten"] },
+        { name: "Skip Counting", games: ["skip-count", "quick-count"] },
+        { name: "Shape & Space", games: ["shapes"] },
+      ],
+    },
+    // 10-12: morphology/spelling, fluency, checking your own reading.
+    y56: {
+      key: "y56",
+      label: "Year 5-6",
+      ages: "10-12",
+      steps: 6,
+      reading: [
+        { name: "Vowel Teams", games: ["vowel-teams", "digraphs", "blends"] },
+        { name: "Fluency", games: ["speed-words", "story-pop", "sight-words"] },
+        { name: "Spelling & Check", games: ["spell-it", "phonics-check", "word-families"] },
+      ],
+      numbers: [
+        { name: "Number Facts", games: ["add-take", "make-ten", "skip-count"] },
+        { name: "Quantities & Shape", games: ["quick-count", "shapes"] },
+      ],
+    },
+  };
+
+  /** Band order, easiest first. Also the "nearest band" search order. */
+  var BAND_KEYS = ["pre", "found", "y12", "y34", "y56"];
+  var DEFAULT_BAND = "found"; // a device that has never picked a band, and the safe fallback
+
   /** @type {Record<string,{label:string,icon:string}>} */
   var ROLES = {
     warmup: { label: "Warm-up", icon: "⭐" },
@@ -78,6 +169,69 @@
     stretch: { label: "Stretch", icon: "🚀" },
     numbers: { label: "Numbers", icon: "🔢" },
   };
+
+  /* ---------- band lookups ---------- */
+  /** Any stored value to a band key that exists in BANDS. Unknown/missing
+      input lands on the default band rather than throwing.
+      @param {any} band @returns {string} */
+  function bandKey(band) {
+    var k = typeof band === "string" ? band : "";
+    return Object.prototype.hasOwnProperty.call(BANDS, k) ? k : DEFAULT_BAND;
+  }
+  /** @param {string} band @returns {Band} */
+  function bandAt(band) {
+    return BANDS[bandKey(band)];
+  }
+  /** Every band, easiest first, for pickers and tests.
+      @returns {Band[]} */
+  function bandList() {
+    return BAND_KEYS.map(function (k) {
+      return BANDS[k];
+    });
+  }
+  /** One band as data the UI can show: key, label, age range, session length.
+      @param {string} band @returns {{key:string,label:string,ages:string,steps:number,minutes:number}} */
+  function bandInfo(band) {
+    var b = bandAt(band);
+    return {
+      key: b.key,
+      label: b.label,
+      ages: b.ages,
+      steps: stepsFor(b.key),
+      minutes: Math.round(stepsFor(b.key) * 2.5),
+    };
+  }
+  /** The stages for one track in one band, falling back to the nearest band that
+      actually has games there — an older child must never get an empty plan just
+      because their band's content hasn't shipped yet.
+      @param {string} band @param {('reading'|'numbers')} track @returns {Stage[]} */
+  function trackStages(band, track) {
+    var key = bandKey(band);
+    /** @param {string} k @returns {Stage[]|null} */
+    function take(k) {
+      var b = BANDS[k];
+      return b && b[track] && b[track].length ? b[track] : null;
+    }
+    var own = take(key);
+    if (own) return own;
+    var at = BAND_KEYS.indexOf(key), best = null, bestD = Infinity;
+    for (var i = 0; i < BAND_KEYS.length; i++) {
+      var stages = take(BAND_KEYS[i]);
+      if (!stages) continue;
+      var d = Math.abs(i - at);
+      if (d < bestD) {
+        bestD = d;
+        best = stages;
+      }
+    }
+    return best || [];
+  }
+  /** How many steps make a session in this band.
+      @param {string} band @returns {number} */
+  function stepsFor(band) {
+    var n = Math.round(Number(bandAt(band).steps));
+    return n >= 1 ? n : STEPS_PER_DAY;
+  }
 
   /* ---------- date helpers (string in, string out) ---------- */
   /** @param {number} n */
@@ -151,11 +305,16 @@
     }
     return true;
   }
-  /** @param {('reading'|'numbers')} track @param {ProgressMap} progress @param {ActivityMap} activity @param {Overrides} overrides @param {string} today @returns {number} */
-  function stageIndex(track, progress, activity, overrides, today) {
-    var stages = track === "numbers" ? NUMBERS : READING;
+  /** Where this learner is on one track. `band` defaults to the default band, so
+      existing callers keep working.
+      @param {('reading'|'numbers')} track @param {ProgressMap} progress @param {ActivityMap} activity @param {Overrides} overrides @param {string} today @param {string} [band] @returns {number} */
+  function stageIndex(track, progress, activity, overrides, today, band) {
+    var stages = trackStages(band == null ? DEFAULT_BAND : band, track);
+    if (!stages.length) return 0;
     var ov = overrides ? overrides[track] : null;
-    if (ov != null) return Math.max(0, Math.min(ov, stages.length - 1));
+    if (ov != null && isFinite(Number(ov))) {
+      return Math.max(0, Math.min(Math.round(Number(ov)), stages.length - 1));
+    }
     for (var i = 0; i < stages.length; i++) {
       if (!stageComplete(stages[i], progress, activity, today)) return i;
     }
@@ -203,46 +362,74 @@
   }
 
   /* ---------- build the day's plan ---------- */
-  /** @param {PlanState} state @returns {Plan} */
+  /** The whole session for one learner on one day. `state.band` picks the
+      curriculum and the session length; it defaults to the `found` band.
+      @param {PlanState} state @returns {Plan} */
   function buildPlan(state) {
     var progress = state.progress,
       activity = state.activity,
       overrides = state.overrides,
       today = state.today;
-    var rng = state.rng || rngFrom(today);
-    var ri = stageIndex("reading", progress, activity, overrides, today);
-    var ni = stageIndex("numbers", progress, activity, overrides, today);
-    var cur = READING[ri], prev = READING[ri - 1] || null, next = READING[ri + 1] || null, num = NUMBERS[ni];
+    var band = bandKey(state.band);
+    var rng = state.rng || rngFrom(today); // same day + same state = same plan
+    var reading = trackStages(band, "reading"), numbers = trackStages(band, "numbers");
+    var target = stepsFor(band);
+    var ri = stageIndex("reading", progress, activity, overrides, today, band);
+    var ni = stageIndex("numbers", progress, activity, overrides, today, band);
+    var cur = reading[ri] || { name: "", games: [] };
+    var prev = reading[ri - 1] || null, next = reading[ri + 1] || null;
+    var num = numbers[ni] || { name: "", games: [] };
     /** @type {Record<string,boolean>} */
     var used = {};
     /** @type {Array<[string,string]>} */
     var steps = [];
-    /** @param {string} role @param {string|null} slug */
+    /** @param {string} role @param {string|null} slug @returns {boolean} */
     function add(role, slug) {
-      if (slug) {
-        used[slug] = true;
-        steps.push([slug, role]);
-      }
+      if (!slug) return false;
+      used[slug] = true;
+      steps.push([slug, role]);
+      return true;
     }
 
+    // 1) warm-up: review the stage just finished, otherwise ease into today's
     add("warmup", pickDue(prev ? prev.games : cur.games, used, progress, activity, today, rng));
+    // 2) focus: a recall game from today's stage (flash if it has none)
     var recall = cur.games.filter(function (s) {
-      return GAMES[s].kind === "recall";
+      return GAMES[s] && GAMES[s].kind === "recall";
     });
     add("focus", pickDue(recall.length ? recall : cur.games, used, progress, activity, today, rng));
-    if (next && rng() < 0.34) add("stretch", pickDue(next.games, used, progress, activity, today, rng));
-    else add("focus", pickDue(cur.games, used, progress, activity, today, rng));
-    add("numbers", pickDue(num.games, used, progress, activity, today, rng));
-
-    /** @type {string[]} */
-    var all = READING.concat(NUMBERS).reduce(function (a, s) {
-      return a.concat(s.games);
-    }, /** @type {string[]} */ ([]));
-    while (steps.length < STEPS_PER_DAY) {
-      var s = pickDue(all, used, progress, activity, today, rng);
-      if (!s) break;
-      add("focus", s);
+    // 3) middle of the session: mostly today's stage, sometimes a peek ahead
+    while (steps.length < target - 1) {
+      var filled = next && rng() < 0.34
+        ? add("stretch", pickDue(next.games, used, progress, activity, today, rng))
+        : add("focus", pickDue(cur.games, used, progress, activity, today, rng));
+      if (!filled) break; // the stage ran dry — the band pool takes over below
     }
+    // 4) the band's whole pool, for when a short stage can't fill a long session
+    /** @type {string[]} */
+    var all = [];
+    /** @type {Record<string,boolean>} */
+    var seen = {};
+    reading.concat(numbers).forEach(function (stage) {
+      stage.games.forEach(function (slug) {
+        if (!seen[slug] && GAMES[slug]) {
+          seen[slug] = true;
+          all.push(slug);
+        }
+      });
+    });
+    /** @param {number} upto @returns {void} */
+    function topUp(upto) {
+      while (steps.length < upto) {
+        var s = pickDue(all, used, progress, activity, today, rng);
+        if (!s) return;
+        add("focus", s);
+      }
+    }
+    topUp(target - 1);
+    // 5) always finish on numbers, then top up again if that track had nothing
+    add("numbers", pickDue(num.games, used, progress, activity, today, rng));
+    topUp(target);
     return { date: today, steps: steps };
   }
 
@@ -281,18 +468,21 @@
     return { state: s, bumped: true };
   }
 
-  /** @param {('reading'|'numbers')} track @param {ProgressMap} progress @param {ActivityMap} activity @param {Overrides} overrides @param {string} today */
-  function stageInfoFor(track, progress, activity, overrides, today) {
-    var stages = track === "numbers" ? NUMBERS : READING;
-    var idx = stageIndex(track, progress, activity, overrides, today);
+  /** @param {('reading'|'numbers')} track @param {ProgressMap} progress @param {ActivityMap} activity @param {Overrides} overrides @param {string} today @param {string} [band] */
+  function stageInfoFor(track, progress, activity, overrides, today, band) {
+    var key = bandKey(band == null ? DEFAULT_BAND : band);
+    var stages = trackStages(key, track);
+    var idx = stageIndex(track, progress, activity, overrides, today, key);
     return {
       index: idx,
-      name: stages[idx].name,
+      name: stages[idx] ? stages[idx].name : "",
       auto: !overrides || overrides[track] == null,
       count: stages.length,
       names: stages.map(function (s) {
         return s.name;
       }),
+      band: key,
+      bandLabel: BANDS[key].label,
     };
   }
 
@@ -304,7 +494,16 @@
     GAMES: GAMES,
     READING: READING,
     NUMBERS: NUMBERS,
+    BANDS: BANDS,
+    BAND_KEYS: BAND_KEYS,
+    DEFAULT_BAND: DEFAULT_BAND,
     ROLES: ROLES,
+    bandKey: bandKey,
+    bandAt: bandAt,
+    bandList: bandList,
+    bandInfo: bandInfo,
+    trackStages: trackStages,
+    stepsFor: stepsFor,
     shift: shift,
     daysBetween: daysBetween,
     statsFor: statsFor,

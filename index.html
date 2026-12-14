@@ -255,7 +255,14 @@
   function renderPlan(){
     if(!Pop.plan) return;
     var wrap = Pop.$("planWrap"), stepsEl = Pop.$("planSteps"),
-        dotsEl = Pop.$("planDots"), statusEl = Pop.$("planStatus"), streakEl = Pop.$("streak");
+        dotsEl = Pop.$("planDots"), statusEl = Pop.$("planStatus"), streakEl = Pop.$("streak"),
+        subEl = Pop.$("planSub");
+    /* The card names the child's band, so a grown-up can see which curriculum
+       this session came from without opening the Grown-up Corner. */
+    var bi = Pop.plan.bandInfo ? Pop.plan.bandInfo() : null;
+    if(bi && subEl){
+      subEl.textContent = bi.label + " · " + bi.steps + " steps · about " + bi.minutes + " minutes";
+    }
     var steps = Pop.plan.today();
     var nextSet = false;
     stepsEl.innerHTML = "";

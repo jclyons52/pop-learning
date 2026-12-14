@@ -162,9 +162,9 @@
       applySavedVoice(); // each child can have their own voice
       return p;
     },
-    create: function (name, avatar, band) {
+    create: function (name, avatar, band, level) {
       var list = bootstrapProfiles();
-      var p = ProfileCore.newProfile(ProfileCore.nextId(list), name, avatar, band);
+      var p = ProfileCore.newProfile(ProfileCore.nextId(list), name, avatar, band, level);
       list.push(p);
       lsSet(PROFILES_KEY, JSON.stringify(list));
       var start = ProfileCore.startOverrides(p);
@@ -178,13 +178,14 @@
       var list = bootstrapProfiles();
       var p = findProfile(list, id);
       if (!p) return null;
-      var next = { id: p.id, name: p.name, avatar: p.avatar, band: p.band };
+      var next = { id: p.id, name: p.name, avatar: p.avatar, band: p.band, level: p.level };
       if (patch && patch.name != null) {
         var name = ProfileCore.cleanName(patch.name);
         if (name) next.name = name;
       }
       if (patch && patch.avatar != null) next.avatar = ProfileCore.cleanAvatar(patch.avatar);
       if (patch && patch.band != null) next.band = ProfileCore.cleanBand(patch.band);
+      if (patch && patch.level != null) next.level = ProfileCore.cleanLevel(patch.level);
       lsSet(
         PROFILES_KEY,
         JSON.stringify(

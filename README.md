@@ -16,7 +16,17 @@ when the day's plan is done. _Little and often_ is what makes reading stick.
 
 Grown-ups can see how it's going — and nudge the level — in the
 **Grown-up Corner** (progress heat-grid, sticker shelf, per-game stats, and the
-reading/numbers stage controls).
+age-band + reading/numbers stage controls).
+
+## Age bands
+
+One plan engine, five curricula. Each child's profile carries an **age band** —
+Pre-reader (3-4), Foundation (5-6), Year 1-2 (6-8), Year 3-4 (8-10) or Year 5-6
+(10-12) — and the band decides which reading and numbers stages the day's plan
+is drawn from and how long the session runs (3 to 6 steps, roughly 8–15
+minutes). A band whose content hasn't shipped yet falls back to the nearest band
+that has some, so nobody ever gets an empty plan. See `BANDS` in
+[`shared/plan-core.js`](shared/plan-core.js).
 
 ## The games
 

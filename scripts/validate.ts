@@ -2,6 +2,7 @@
 // malformed game data, a game missing from the plan or the offline cache, and a
 // stale service-worker hash (the stale-cache bug). Exits non-zero on failure.
 // Run: deno run --allow-read tests/validate.js
+import fs from "node:fs";
 import "../shared/plan-core.js"; // sets globalThis.PopPlanCore
 import {
   appSlugs,
@@ -116,6 +117,16 @@ C.READING.concat(C.NUMBERS).forEach((stage) =>
   const pop = srcs.findIndex((s) => s.endsWith("shared/pop.js"));
   if (pop < 0) return;
   ok(core >= 0 && core < pop, `${rel} loads shared/pop.js without shared/profile-core.js before it`);
+});
+
+/* ---------------- plan-core stays pure: no DOM, no storage, no clock ------- */
+// Every function takes the state it needs, which is why the plan engine is unit
+// testable. A `Date.now()` in here would also break per-day determinism.
+const coreSrc = fs.readFileSync(new URL("../shared/plan-core.js", import.meta.url), "utf8")
+  .replace(/\/\*[\s\S]*?\*\//g, "") // comments mention these words on purpose
+  .replace(/\/\/.*$/gm, "");
+["Date.now", "new Date()", "localStorage", "sessionStorage", "document", "window"].forEach((banned) => {
+  ok(!coreSrc.includes(banned), `shared/plan-core.js must stay pure but uses "${banned}"`);
 });
 
 /* ---------------- service-worker hash guard (kills the stale-cache bug) ---------------- */

@@ -10,7 +10,7 @@
    (sound, theme) keep their own global keys.
    =========================================================== */
 
-/** @typedef {{ id:string, name:string, avatar:string, band:number }} Profile */
+/** @typedef {{ id:string, name:string, avatar:string, band:number, level:string }} Profile */
 /** @typedef {{ part:string, key:string, value:string }} LegacyWrite */
 /** @typedef {{ profile:Profile|null, writes:LegacyWrite[] }} Bootstrap */
 
@@ -49,6 +49,16 @@
     { label: "Early reader", hint: "blending words", reading: 1 },
     { label: "Confident", hint: "reading sentences", reading: 2 },
   ];
+
+  /* Two different ideas, both per child:
+     `band`  — the where-to-start hint above, which seeds a reading-stage pin.
+     `level` — the age band the daily plan is built from (`BANDS` in
+               plan-core.js: pre / found / y12 / y34 / y56). Stored as a plain
+               token here because plan-core owns the band vocabulary and falls
+               back safely on anything it doesn't recognise; this file only
+               guards the shape, so it stays loadable before plan-core.js. */
+  var DEFAULT_LEVEL = "found";
+  var LEVEL_RE = /^[a-z][a-z0-9]{0,7}$/;
 
   /** @param {any} id @returns {boolean} */
   function isValidId(id) {
@@ -95,6 +105,12 @@
     return Math.max(0, Math.min(BANDS.length - 1, n));
   }
 
+  /** @param {any} level @returns {string} a band token, or the default */
+  function cleanLevel(level) {
+    var s = typeof level === "string" ? level.trim().toLowerCase() : "";
+    return LEVEL_RE.test(s) ? s : DEFAULT_LEVEL;
+  }
+
   /** Fill in defaults for one stored profile. Null when it can't be used.
       @param {any} p @returns {Profile|null} */
   function normalise(p) {
@@ -106,16 +122,18 @@
       name: cleanName(p.name) || "Player " + id.slice(1),
       avatar: cleanAvatar(p.avatar),
       band: cleanBand(p.band),
+      level: cleanLevel(p.level),
     };
   }
 
-  /** @param {string} id @param {any} name @param {any} avatar @param {any} band @returns {Profile} */
-  function newProfile(id, name, avatar, band) {
+  /** @param {string} id @param {any} name @param {any} avatar @param {any} band @param {any} [level] @returns {Profile} */
+  function newProfile(id, name, avatar, band, level) {
     return {
       id: id,
       name: cleanName(name) || "Player " + String(id).replace(/^p/, ""),
       avatar: cleanAvatar(avatar),
       band: cleanBand(band),
+      level: cleanLevel(level),
     };
   }
 
@@ -187,6 +205,7 @@
       name: cleanName(snap.name) || DEFAULT_NAME,
       avatar: cleanAvatar(snap.avatar),
       band: cleanBand(snap.band),
+      level: cleanLevel(snap.level),
     };
     /** @type {LegacyWrite[]} */
     var writes = [];
@@ -205,6 +224,7 @@
     DEFAULT_NAME: DEFAULT_NAME,
     AVATARS: AVATARS,
     BANDS: BANDS,
+    DEFAULT_LEVEL: DEFAULT_LEVEL,
     isValidId: isValidId,
     profileKey: profileKey,
     partOf: partOf,
@@ -212,6 +232,7 @@
     cleanName: cleanName,
     cleanAvatar: cleanAvatar,
     cleanBand: cleanBand,
+    cleanLevel: cleanLevel,
     normalise: normalise,
     newProfile: newProfile,
     parseList: parseList,

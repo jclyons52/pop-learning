@@ -58,16 +58,32 @@
   function overrides() {
     return load("overrides", {});
   }
-
-  function state() {
-    return { progress: progress(), activity: activity(), overrides: overrides(), today: today() };
+  /* The age band lives on the profile (one curriculum per child), so it follows
+     whoever is selected. A device with no profile falls back to the default band. */
+  function band() {
+    var p = Pop.profile && Pop.profile.current ? Pop.profile.current() : null;
+    return Core.bandKey(p && p.level);
   }
 
+  function state() {
+    return {
+      progress: progress(),
+      activity: activity(),
+      overrides: overrides(),
+      today: today(),
+      band: band(),
+    };
+  }
+
+  /* The cached plan is per learner, per day, per band: a child whose band was
+     changed (here or in another tab) must not keep yesterday's curriculum. The
+     cache carries the band it was built for; the plan itself is returned in the
+     documented { date, steps } shape. */
   function rawPlan() {
-    var p = load("plan", null);
-    if (!p || p.date !== today() || !p.steps || !p.steps.length) {
+    var p = load("plan", null), b = band();
+    if (!p || p.date !== today() || p.band !== b || !p.steps || !p.steps.length) {
       p = Core.buildPlan(state());
-      put("plan", p);
+      put("plan", { date: p.date, steps: p.steps, band: b });
     }
     return p;
   }
@@ -103,11 +119,20 @@
   }
 
   function stageInfo() {
-    var s = state();
+    var s = state(), b = band();
     return {
-      reading: Core.stageInfoFor("reading", s.progress, s.activity, s.overrides, s.today),
-      numbers: Core.stageInfoFor("numbers", s.progress, s.activity, s.overrides, s.today),
+      reading: Core.stageInfoFor("reading", s.progress, s.activity, s.overrides, s.today, b),
+      numbers: Core.stageInfoFor("numbers", s.progress, s.activity, s.overrides, s.today, b),
     };
+  }
+  /* The band and its session length, for the plan card and the grown-up picker. */
+  function bandInfo() {
+    return Core.bandInfo(band());
+  }
+  function bands() {
+    return Core.bandList().map(function (b) {
+      return Core.bandInfo(b.key);
+    });
   }
   function setStage(track, idxOrNull) {
     var o = overrides();
@@ -115,6 +140,18 @@
     else o[track] = idxOrNull;
     put("overrides", o);
     put("plan", {}); // force a fresh plan next read
+  }
+  /* Changing band swaps the whole ladder, so stage numbers no longer line up:
+     the pins are dropped and the new band starts pacing itself. */
+  function setBand(key) {
+    var k = Core.bandKey(key);
+    if (Pop.profile && Pop.profile.update) {
+      var cur = Pop.profile.current ? Pop.profile.current() : null;
+      if (cur) Pop.profile.update(cur.id, { level: k });
+    }
+    put("overrides", {});
+    put("plan", {});
+    return k;
   }
 
   Pop.plan = {
@@ -125,6 +162,12 @@
     checkComplete: checkComplete,
     stageInfo: stageInfo,
     setStage: setStage,
-    stepsPerDay: Core.STEPS_PER_DAY,
+    band: band,
+    bandInfo: bandInfo,
+    bands: bands,
+    setBand: setBand,
+    stepsPerDay: function () {
+      return Core.stepsFor(band());
+    },
   };
 })(window);

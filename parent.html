@@ -118,6 +118,10 @@
     <!-- daily learning plan -->
     <style>
       .stage-row{ display:flex; gap:14px; flex-wrap:wrap; margin-top:6px; }
+      .band-row{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:0 0 12px; }
+      .band-row .stage-label{ margin:0; }
+      .band-row select{ font-family:var(--font); font-size:.95rem; font-weight:600; padding:9px 12px; border:none;
+        border-radius:12px; background:#fff; color:var(--ink); box-shadow:0 2px 0 var(--shadow); }
       .stage-block{ flex:1 1 200px; background:var(--paper); border-radius:18px; padding:12px 14px; box-shadow:0 2px 0 var(--shadow); }
       .stage-label{ display:block; font-size:.72rem; font-weight:700; text-transform:uppercase; letter-spacing:.04em; color:var(--ink-soft); margin-bottom:8px; }
       .stage-ctl{ display:flex; align-items:center; gap:10px; }
@@ -135,7 +139,12 @@
     </style>
     <section class="panel" id="planPanel">
       <h2>🌅 The daily plan</h2>
-      <p class="sub">On the home screen, tap <b>Today's Plan</b> — about <b>10 minutes, once a day</b>: a warm-up, two focus games and a number game, chosen to suit where she's at. Little and often is what makes it stick — stop while it's still fun.</p>
+      <p class="sub">On the home screen, tap <b>Today's Plan</b> — a warm-up, then focus games and a number game, <b>once a day</b>, chosen to suit where they're at. The age band sets which curriculum the plan is drawn from and how long the session runs. Little and often is what makes it stick — stop while it's still fun.</p>
+      <div class="band-row">
+        <span class="stage-label">🎚️ Age band</span>
+        <select id="bandSel" aria-label="Age band"></select>
+        <span class="stage-mode" id="bandMode"></span>
+      </div>
       <div class="stage-row">
         <div class="stage-block">
           <span class="stage-label">📖 Reading stage</span>
@@ -293,9 +302,14 @@
     msgEl.textContent = text || "";
     msgEl.hidden = !text;
   }
-  function bandLabel(band){
-    var b = P.bands[band] || P.bands[0];
-    return b.label + " · " + b.hint;
+  /* The age band (plan-core BANDS) is what the daily plan is built from, so it
+     is what the profile row shows; the "where to start" hint seeds stage pins. */
+  function levelLabel(level){
+    var all = (window.PopPlanCore && PopPlanCore.bandList) ? PopPlanCore.bandList() : [];
+    for(var i=0; i<all.length; i++){
+      if(all[i].key === level) return all[i].label + " (ages " + all[i].ages + ")";
+    }
+    return all.length ? all[0].label : String(level || "");
   }
 
   function renderAvatars(){
@@ -334,7 +348,7 @@
       pick.appendChild(el("span", "prof-av", p.avatar));
       var text = el("span", "prof-text");
       text.appendChild(el("span", "prof-name", p.name));
-      text.appendChild(el("span", "prof-band", bandLabel(p.band) + (p.id === cur.id ? " · playing now" : "")));
+      text.appendChild(el("span", "prof-band", levelLabel(p.level) + (p.id === cur.id ? " · playing now" : "")));
       pick.appendChild(text);
       pick.addEventListener("click", function(){
         if(p.id === Pop.profile.current().id) return;
@@ -402,8 +416,25 @@
   "use strict";
   if(!window.Pop || !Pop.plan){ var pp=document.getElementById("planPanel"); if(pp) pp.style.display="none"; return; }
   var $ = function(id){ return document.getElementById(id); };
+  /* One curriculum per child: the picker lists every band with its ages and
+     session length, and pins are dropped when the band changes (setBand). */
+  function renderBands(){
+    var sel = $("bandSel");
+    if(!sel || !Pop.plan.bands) return;
+    var cur = Pop.plan.band();
+    sel.innerHTML = "";
+    Pop.plan.bands().forEach(function(b){
+      var o = document.createElement("option");
+      o.value = b.key;
+      o.textContent = b.label + " (ages " + b.ages + ") · " + b.steps + " steps";
+      sel.appendChild(o);
+    });
+    sel.value = cur;
+  }
   function refresh(){
-    var info = Pop.plan.stageInfo();
+    var info = Pop.plan.stageInfo(), bi = Pop.plan.bandInfo ? Pop.plan.bandInfo() : null;
+    if($("bandSel")) $("bandSel").value = Pop.plan.band();
+    if($("bandMode")) $("bandMode").textContent = bi ? ("about " + bi.minutes + " min a day") : "";
     $("rStage").textContent = (info.reading.index+1) + ". " + info.reading.name;
     $("nStage").textContent = (info.numbers.index+1) + ". " + info.numbers.name;
     $("rMode").textContent = info.reading.auto ? "advancing automatically" : "set by you";
@@ -422,6 +453,14 @@
   $("nUp").addEventListener("click", function(){ nudge("numbers", 1); });
   $("nDown").addEventListener("click", function(){ nudge("numbers", -1); });
   $("autoBtn").addEventListener("click", function(){ Pop.plan.setStage("reading", null); Pop.plan.setStage("numbers", null); refresh(); });
+  if($("bandSel")){
+    $("bandSel").addEventListener("change", function(){
+      Pop.plan.setBand(this.value); // also clears pins: stage numbers differ per band
+      renderBands();
+      refresh();
+    });
+  }
+  renderBands();
   refresh();
 })();
 </script>

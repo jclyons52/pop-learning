@@ -47,11 +47,23 @@ Deno.test("parseList keeps usable profiles and drops junk", () => {
     "nonsense",
   ]));
   assert.equal(list.length, 2);
-  assert.deepEqual(list[0], { id: "p1", name: "Ada Rose", avatar: "🦊", band: 1 });
+  // profiles carry an age band (`level`) as well as the where-to-start `band`
+  assert.deepEqual(list[0], { id: "p1", name: "Ada Rose", avatar: "🦊", band: 1, level: "found" });
   // missing fields get safe defaults
   assert.equal(list[1].name, "Player 2");
   assert.equal(list[1].avatar, C.AVATARS[0]);
   assert.equal(list[1].band, 0);
+  assert.equal(list[1].level, C.DEFAULT_LEVEL);
+});
+
+Deno.test("cleanLevel keeps a band token and defaults anything else", () => {
+  assert.equal(C.cleanLevel("y12"), "y12");
+  assert.equal(C.cleanLevel("  PRE "), "pre");
+  assert.equal(C.cleanLevel(""), C.DEFAULT_LEVEL);
+  assert.equal(C.cleanLevel(null), C.DEFAULT_LEVEL);
+  assert.equal(C.cleanLevel(7), C.DEFAULT_LEVEL);
+  assert.equal(C.cleanLevel("not a band!"), C.DEFAULT_LEVEL);
+  assert.equal(C.newProfile("p3", "Ada", "🦊", 0, "y34").level, "y34");
 });
 
 Deno.test("name, avatar and band inputs are clamped", () => {
