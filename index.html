@@ -158,6 +158,82 @@
   .menu-item .mi-ico{ font-size:1.3rem; }
   .menu-item:active{ transform:translateY(2px); box-shadow:0 0 0 var(--shadow); }
   .menu-note{ font-size:.78rem; color:var(--ink-soft); margin-top:auto; line-height:1.35; }
+
+  /* ---------- studio (Year 3+): flatter, denser, quieter ---------- */
+  html[data-theme="studio"] .hero{ padding:clamp(16px,4vh,28px) 18px 0; }
+  html[data-theme="studio"] .hero p{ font-size:clamp(.85rem,2.6vw,1rem); max-width:46rem; margin:0 auto; }
+  html[data-theme="studio"] main{ margin-top:clamp(10px,2vh,18px); }
+  html[data-theme="studio"] .cat{
+    margin:clamp(18px,3vh,26px) 2px 8px; font-size:clamp(.74rem,2.2vw,.86rem);
+    font-weight:700; letter-spacing:.07em; text-transform:uppercase; color:var(--ink-soft);
+  }
+  html[data-theme="studio"] .grid{ grid-template-columns:repeat(auto-fill, minmax(min(100%, 195px), 1fr)); gap:10px; }
+  html[data-theme="studio"] .tile{
+    background:#fff; color:var(--ink); border:1px solid var(--line); border-left:3px solid var(--c, var(--accent));
+    border-radius:10px; box-shadow:none; padding:12px 14px; min-height:auto; gap:3px;
+    transition:background .12s ease;
+  }
+  html[data-theme="studio"] .tile:active{ transform:none; box-shadow:none; background:#fafaf8; }
+  html[data-theme="studio"] .tile:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
+  html[data-theme="studio"] .tile .ico{ display:none; }
+  html[data-theme="studio"] .tile .name{ font-size:1rem; font-weight:600; }
+  html[data-theme="studio"] .tile .desc{ font-size:.82rem; color:var(--ink-soft); line-height:1.35; opacity:1; }
+  html[data-theme="studio"] .tile .go{ font-size:.76rem; font-weight:600; color:var(--accent); opacity:1; margin-top:8px; }
+  html[data-theme="studio"] .plan-card,
+  html[data-theme="studio"] .who-card{ background:#fff; border:1px solid var(--line); border-radius:12px; box-shadow:none; }
+  html[data-theme="studio"] .plan-head h2,
+  html[data-theme="studio"] .who-title{ font-size:1rem; letter-spacing:0; }
+  html[data-theme="studio"] .plan-sub{ font-size:.8rem; margin-bottom:10px; }
+  html[data-theme="studio"] .streak{
+    background:#fff; border:1px solid var(--line); border-radius:6px;
+    font-size:.74rem; font-weight:600; color:var(--ink-soft); padding:4px 8px;
+  }
+  html[data-theme="studio"] .plan-steps{ gap:7px; }
+  html[data-theme="studio"] .step{
+    background:#fff; border:1px solid var(--line); border-radius:8px;
+    box-shadow:none; padding:9px 11px; gap:10px;
+  }
+  html[data-theme="studio"] .step:active{ transform:none; box-shadow:none; background:#fafaf8; }
+  html[data-theme="studio"] .step.next{ outline:2px solid var(--accent); outline-offset:-1px; }
+  html[data-theme="studio"] .step .badge{ display:none; }
+  html[data-theme="studio"] .step .role{ font-size:.64rem; }
+  html[data-theme="studio"] .step .name{ font-size:.95rem; font-weight:600; }
+  html[data-theme="studio"] .step .state{ font-size:.95rem; color:var(--ink-soft); }
+  html[data-theme="studio"] .dot{ width:8px; height:8px; background:#dededa; }
+  html[data-theme="studio"] .dot.on{ background:var(--accent); }
+  html[data-theme="studio"] .plan-status{ font-size:.78rem; }
+  html[data-theme="studio"] .plan-status.done{ color:#1c6b35; }
+  html[data-theme="studio"] .who-chip{
+    background:#fff; border:1px solid var(--line); box-shadow:none; border-radius:8px;
+    padding:6px 12px 6px 7px; font-size:.92rem; font-weight:600;
+  }
+  html[data-theme="studio"] .who-chip:active{ transform:none; box-shadow:none; }
+  html[data-theme="studio"] .who-chip.sel{ background:var(--ink); border-color:var(--ink); color:#fff; }
+  html[data-theme="studio"] .who-chip .who-av{ width:30px; height:30px; font-size:1rem; background:#f4f4f2; box-shadow:none; }
+  html[data-theme="studio"] .pill{
+    background:#fff; border:1px solid var(--line); box-shadow:none;
+    border-radius:8px; font-size:.84rem; font-weight:600; padding:9px 14px;
+  }
+  html[data-theme="studio"] .pill:active{ transform:none; box-shadow:none; }
+  html[data-theme="studio"] .footer{ padding-top:clamp(16px,3vh,28px); }
+  html[data-theme="studio"] .ios-hint,
+  html[data-theme="studio"] .credit{ font-size:.78rem; }
+  html[data-theme="studio"] .brand{ font-size:1.02rem; font-weight:700; letter-spacing:0; }
+  html[data-theme="studio"] .hamburger{
+    background:#fff; border:1px solid var(--line); box-shadow:none;
+    border-radius:8px; width:38px; height:38px;
+  }
+  html[data-theme="studio"] .menu-panel{
+    background:var(--paper); border-left:1px solid var(--line);
+    box-shadow:-4px 0 16px rgba(20,21,26,.12); border-radius:0;
+  }
+  html[data-theme="studio"] .menu-item{
+    background:#fff; border:1px solid var(--line); box-shadow:none;
+    border-radius:8px; font-size:.9rem; font-weight:600; padding:10px 12px;
+  }
+  html[data-theme="studio"] .menu-item:active{ transform:none; box-shadow:none; }
+  html[data-theme="studio"] .menu-item .mi-ico{ display:none; }
+  html[data-theme="studio"] .menu-title{ font-size:.66rem; }
 </style>
 </head>
 <body>
@@ -251,6 +327,117 @@
     });
   })();
 
+  /* ----- hub copy: one set per look -----
+     The crayon set is the original, word for word. The studio set (Year 3+) is
+     the same 26 games, reading first, with plain descriptions and no toy emoji.
+     Pop.theme — set from the learner's age band — decides which one renders. */
+  var HUB_CRAYON = {
+    hero: "Tap, listen, learn — little games for early readers 🦉",
+    whoTitle: "👋 Who's playing?",
+    planTitle: "🌅 Today's Plan",
+    play: "Play →",
+    next: "▶️",
+    done: "✅",
+    allDone: "🎉 All done today — see you tomorrow!",
+    credit: "Works offline · no ads · no sign-up. Made with ❤️ for little learners.",
+    categories: [
+      { title:"First Words & Discovery", icon:"🌱", items:[
+        { href:"apps/animal-pop.html",  ico:"🐷", name:"Animal Pop",  desc:"Tap the animal to hear its name.", c:6 },
+        { href:"apps/color-pop.html",   ico:"🎨", name:"Color Splat", desc:"Tap a splat to hear the color.", c:3 },
+        { href:"apps/where-is-it.html", ico:"❓", name:"Where Is It?",desc:"Find the right picture.", c:8 }
+      ]},
+      { title:"Letters & Sounds", icon:"🔤", items:[
+        { href:"apps/alphabet-pop.html", ico:"🔤", name:"Alphabet Pop", desc:"Letters and their sounds, A to Z.", c:0 },
+        { href:"apps/sound-match.html",  ico:"👂", name:"Sound Match",  desc:"Hear a sound — find the letter.", c:4 },
+        { href:"apps/first-sounds.html", ico:"🔉", name:"First Sounds", desc:"What sound does a word start with?", c:1 },
+        { href:"apps/letter-trace.html", ico:"✍️", name:"Letter Trace", desc:"Trace each letter with your finger.", c:6 }
+      ]},
+      { title:"Blending & Word Building", icon:"🧩", items:[
+        { href:"apps/sound-it-out.html", ico:"🪄", name:"Sound It Out", desc:"Blend the sounds to read a word.", c:3 },
+        { href:"apps/word-families.html",ico:"👨‍👩‍👧", name:"Word Families", desc:"cat, hat, bat — swap the first sound.", c:5 },
+        { href:"apps/rhyme-time.html",   ico:"🎵", name:"Rhyme Time",   desc:"Find the word that rhymes.", c:7 },
+        { href:"apps/magic-e.html",      ico:"✨", name:"Magic e",      desc:"Silent e makes the vowel say its name.", c:8 },
+        { href:"apps/spell-it.html",     ico:"🔡", name:"Spell It",     desc:"Build the word you hear.", c:2 }
+      ]},
+      { title:"Phonics Patterns", icon:"🔠", items:[
+        { href:"apps/digraphs.html",    ico:"🔠", name:"Digraphs",     desc:"Two letters, one sound: sh, ch, th.", c:0 },
+        { href:"apps/blends.html",      ico:"🪢", name:"Blends",       desc:"Two sounds together: bl, st, tr.", c:3 },
+        { href:"apps/vowel-teams.html", ico:"🅰️", name:"Vowel Teams",  desc:"Two vowels, one sound: ai, ee, oa.", c:5 }
+      ]},
+      { title:"Reading", icon:"📖", items:[
+        { href:"apps/sight-words.html",  ico:"👀", name:"Sight Words",  desc:"The everyday words to know by heart.", c:1 },
+        { href:"apps/sentence-pop.html", ico:"📝", name:"Sentence Pop", desc:"Read a sentence, word by word.", c:6 },
+        { href:"apps/story-pop.html",    ico:"📖", name:"Story Pop",    desc:"Read a little story, then answer.", c:9 },
+        { href:"apps/speed-words.html",  ico:"⚡", name:"Speed Words",  desc:"How many words in 60 seconds?", c:4 },
+        { href:"apps/phonics-check.html",ico:"✅", name:"Phonics Check",desc:"Sound out real and silly words.", c:7 }
+      ]},
+      { title:"Numbers", icon:"🔢", items:[
+        { href:"apps/counting-pop.html", ico:"🔢", name:"Counting Pop", desc:"Count along from 1 to 20.", c:6 },
+        { href:"apps/quick-count.html",  ico:"👁️", name:"Quick Count",  desc:"How many did you see?", c:4 },
+        { href:"apps/make-ten.html",     ico:"🔟", name:"Make Ten",     desc:"Find the number that makes ten.", c:3 },
+        { href:"apps/add-take.html",     ico:"➕", name:"Add & Take",   desc:"Add and subtract with pictures.", c:0 },
+        { href:"apps/skip-count.html",   ico:"🦘", name:"Skip Count",   desc:"Count by 2s, 5s and 10s.", c:8 },
+        { href:"apps/shapes.html",       ico:"🔺", name:"Shape Pop",    desc:"Find circles, squares and stars.", c:5 }
+      ]}
+    ]
+  };
+
+  var HUB_STUDIO = {
+    hero: "Reading and number practice for Years 3 to 6. Pick a game, or work through today's session.",
+    whoTitle: "Who's playing?",
+    planTitle: "Today's plan",
+    play: "Open →",
+    next: "→",
+    done: "✓",
+    allDone: "Session complete — back tomorrow.",
+    credit: "Works offline · no ads · no sign-up.",
+    categories: [
+      { title:"Reading", items:[
+        { href:"apps/story-pop.html",    name:"Story Pop",    desc:"Short story, one comprehension question.", c:9 },
+        { href:"apps/speed-words.html",  name:"Speed Words",  desc:"60-second word reading sprint.", c:4 },
+        { href:"apps/phonics-check.html",name:"Phonics Check",desc:"Read real and made-up words aloud.", c:7 },
+        { href:"apps/sight-words.html",  name:"Sight Words",  desc:"High-frequency words, read at sight.", c:1 },
+        { href:"apps/sentence-pop.html", name:"Sentence Pop", desc:"Read a sentence, word by word.", c:6 }
+      ]},
+      { title:"Spelling patterns", items:[
+        { href:"apps/digraphs.html",    name:"Digraphs",    desc:"sh, ch, th — two letters, one sound.", c:0 },
+        { href:"apps/blends.html",      name:"Blends",      desc:"bl, st, tr — consonant clusters.", c:3 },
+        { href:"apps/vowel-teams.html", name:"Vowel Teams", desc:"ai, ee, oa — two vowels, one sound.", c:5 },
+        { href:"apps/magic-e.html",     name:"Magic e",     desc:"Silent e changes the vowel.", c:8 },
+        { href:"apps/spell-it.html",    name:"Spell It",    desc:"Spell the word you hear.", c:2 }
+      ]},
+      { title:"Blending", items:[
+        { href:"apps/sound-it-out.html", name:"Sound It Out",  desc:"Blend sounds into a word.", c:3 },
+        { href:"apps/word-families.html",name:"Word Families", desc:"Swap the first sound: cat, hat, bat.", c:5 },
+        { href:"apps/rhyme-time.html",   name:"Rhyme Time",    desc:"Pick the rhyming word.", c:7 }
+      ]},
+      { title:"Letters & sounds", items:[
+        { href:"apps/alphabet-pop.html", name:"Alphabet Pop", desc:"A–Z letter and sound cards.", c:0 },
+        { href:"apps/sound-match.html",  name:"Sound Match",  desc:"Hear a sound, choose the letter.", c:4 },
+        { href:"apps/first-sounds.html", name:"First Sounds", desc:"Name the word's first sound.", c:1 },
+        { href:"apps/letter-trace.html", name:"Letter Trace", desc:"Trace letters with a finger or stylus.", c:6 }
+      ]},
+      { title:"Number", items:[
+        { href:"apps/add-take.html",     name:"Add & Take",   desc:"Add and subtract to 10 or 20.", c:0 },
+        { href:"apps/make-ten.html",     name:"Make Ten",     desc:"Number bonds that make ten.", c:3 },
+        { href:"apps/skip-count.html",   name:"Skip Count",   desc:"Count by 2s, 5s and 10s.", c:8 },
+        { href:"apps/quick-count.html",  name:"Quick Count",  desc:"Say how many, without counting.", c:4 },
+        { href:"apps/counting-pop.html", name:"Counting Pop", desc:"Count from 1 to 20.", c:6 },
+        { href:"apps/shapes.html",       name:"Shape Pop",    desc:"Name and find shapes.", c:5 }
+      ]},
+      { title:"Picture words", items:[
+        { href:"apps/animal-pop.html",  name:"Animal Pop",  desc:"Picture cards with the spoken name.", c:6 },
+        { href:"apps/color-pop.html",   name:"Color Splat", desc:"Colour names, spoken and shown.", c:3 },
+        { href:"apps/where-is-it.html", name:"Where Is It?",desc:"Find the picture that matches the word.", c:8 }
+      ]}
+    ]
+  };
+
+  function isStudio(){
+    return !!(window.Pop && Pop.theme && Pop.theme.current() === "studio");
+  }
+  function hubCopy(){ return isStudio() ? HUB_STUDIO : HUB_CRAYON; }
+
   /* ----- Today's Plan (re-rendered when the player changes) ----- */
   function renderPlan(){
     if(!Pop.plan) return;
@@ -264,15 +451,16 @@
       subEl.textContent = bi.label + " · " + bi.steps + " steps · about " + bi.minutes + " minutes";
     }
     var steps = Pop.plan.today();
+    var copy = hubCopy(), studio = isStudio();
     var nextSet = false;
     stepsEl.innerHTML = "";
     steps.forEach(function(s){
       var a = Pop.el("a", { "class":"step" + (s.done ? " done" : ""), href:s.href });
       if(!s.done && !nextSet){ a.className += " next"; nextSet = true; }
       a.innerHTML =
-        '<span class="badge">'+s.roleIcon+'</span>' +
+        (studio ? "" : '<span class="badge">'+s.roleIcon+'</span>') +
         '<span class="meta"><span class="role">'+s.roleLabel+'</span><span class="name">'+s.name+'</span></span>' +
-        '<span class="state">'+(s.done ? "✅" : "▶️")+'</span>';
+        '<span class="state">'+(s.done ? copy.done : copy.next)+'</span>';
       stepsEl.appendChild(a);
     });
 
@@ -285,7 +473,7 @@
     var res = Pop.plan.checkComplete();
     var allDone = comp.done >= comp.total && comp.total > 0;
     if(allDone){
-      statusEl.textContent = "🎉 All done today — see you tomorrow!";
+      statusEl.textContent = copy.allDone;
       statusEl.classList.add("done");
       if(res.justCompleted) setTimeout(function(){ Pop.sparkle(Pop.$("planWrap")); }, 200);
     } else {
@@ -295,7 +483,7 @@
 
     var st = res.streak || Pop.plan.streak();
     if(st > 0){
-      streakEl.textContent = "🔥 " + st + (st===1 ? " day" : " day streak");
+      streakEl.textContent = (studio ? "" : "🔥 ") + st + (st===1 ? " day" : " day streak");
       streakEl.hidden = false;
     } else {
       streakEl.hidden = true;
@@ -320,9 +508,11 @@
       chip.appendChild(Pop.el("span", { "class": "who-name", text: p.name }));
       chip.addEventListener("click", function(){
         if(p.id === Pop.profile.current().id) return;
-        Pop.profile.select(p.id);
+        Pop.profile.select(p.id); // also re-applies that child's look
         renderWho();
+        renderChrome();
         renderPlan();
+        renderHub();
       });
       row.appendChild(chip);
     });
@@ -332,66 +522,48 @@
   renderWho();
   renderPlan();
 
-  var CATEGORIES = [
-    { title:"First Words & Discovery", icon:"🌱", items:[
-      { href:"apps/animal-pop.html",  ico:"🐷", name:"Animal Pop",  desc:"Tap the animal to hear its name.", c:6 },
-      { href:"apps/color-pop.html",   ico:"🎨", name:"Color Splat", desc:"Tap a splat to hear the color.", c:3 },
-      { href:"apps/where-is-it.html", ico:"❓", name:"Where Is It?",desc:"Find the right picture.", c:8 }
-    ]},
-    { title:"Letters & Sounds", icon:"🔤", items:[
-      { href:"apps/alphabet-pop.html", ico:"🔤", name:"Alphabet Pop", desc:"Letters and their sounds, A to Z.", c:0 },
-      { href:"apps/sound-match.html",  ico:"👂", name:"Sound Match",  desc:"Hear a sound — find the letter.", c:4 },
-      { href:"apps/first-sounds.html", ico:"🔉", name:"First Sounds", desc:"What sound does a word start with?", c:1 },
-      { href:"apps/letter-trace.html", ico:"✍️", name:"Letter Trace", desc:"Trace each letter with your finger.", c:6 }
-    ]},
-    { title:"Blending & Word Building", icon:"🧩", items:[
-      { href:"apps/sound-it-out.html", ico:"🪄", name:"Sound It Out", desc:"Blend the sounds to read a word.", c:3 },
-      { href:"apps/word-families.html",ico:"👨‍👩‍👧", name:"Word Families", desc:"cat, hat, bat — swap the first sound.", c:5 },
-      { href:"apps/rhyme-time.html",   ico:"🎵", name:"Rhyme Time",   desc:"Find the word that rhymes.", c:7 },
-      { href:"apps/magic-e.html",      ico:"✨", name:"Magic e",      desc:"Silent e makes the vowel say its name.", c:8 },
-      { href:"apps/spell-it.html",     ico:"🔡", name:"Spell It",     desc:"Build the word you hear.", c:2 }
-    ]},
-    { title:"Phonics Patterns", icon:"🔠", items:[
-      { href:"apps/digraphs.html",    ico:"🔠", name:"Digraphs",     desc:"Two letters, one sound: sh, ch, th.", c:0 },
-      { href:"apps/blends.html",      ico:"🪢", name:"Blends",       desc:"Two sounds together: bl, st, tr.", c:3 },
-      { href:"apps/vowel-teams.html", ico:"🅰️", name:"Vowel Teams",  desc:"Two vowels, one sound: ai, ee, oa.", c:5 }
-    ]},
-    { title:"Reading", icon:"📖", items:[
-      { href:"apps/sight-words.html",  ico:"👀", name:"Sight Words",  desc:"The everyday words to know by heart.", c:1 },
-      { href:"apps/sentence-pop.html", ico:"📝", name:"Sentence Pop", desc:"Read a sentence, word by word.", c:6 },
-      { href:"apps/story-pop.html",    ico:"📖", name:"Story Pop",    desc:"Read a little story, then answer.", c:9 },
-      { href:"apps/speed-words.html",  ico:"⚡", name:"Speed Words",  desc:"How many words in 60 seconds?", c:4 },
-      { href:"apps/phonics-check.html",ico:"✅", name:"Phonics Check",desc:"Sound out real and silly words.", c:7 }
-    ]},
-    { title:"Numbers", icon:"🔢", items:[
-      { href:"apps/counting-pop.html", ico:"🔢", name:"Counting Pop", desc:"Count along from 1 to 20.", c:6 },
-      { href:"apps/quick-count.html",  ico:"👁️", name:"Quick Count",  desc:"How many did you see?", c:4 },
-      { href:"apps/make-ten.html",     ico:"🔟", name:"Make Ten",     desc:"Find the number that makes ten.", c:3 },
-      { href:"apps/add-take.html",     ico:"➕", name:"Add & Take",   desc:"Add and subtract with pictures.", c:0 },
-      { href:"apps/skip-count.html",   ico:"🦘", name:"Skip Count",   desc:"Count by 2s, 5s and 10s.", c:8 },
-      { href:"apps/shapes.html",       ico:"🔺", name:"Shape Pop",    desc:"Find circles, squares and stars.", c:5 }
-    ]}
-  ];
+  /* ----- the hub: chrome copy + game tiles, per look ----- */
+  function renderChrome(){
+    var copy = hubCopy();
+    var hero = document.querySelector(".hero p");
+    if(hero) hero.textContent = copy.hero;
+    var who = document.querySelector(".who-title");
+    if(who) who.textContent = copy.whoTitle;
+    var planTitle = document.querySelector(".plan-head h2");
+    if(planTitle) planTitle.textContent = copy.planTitle;
+    var credit = document.querySelector(".credit");
+    if(credit) credit.textContent = copy.credit;
+  }
 
   var main = Pop.$("main");
-  CATEGORIES.forEach(function(cat){
-    var h = Pop.el("h2", { "class":"cat", html:'<span>'+cat.icon+'</span>'+cat.title });
-    main.appendChild(h);
-    var grid = Pop.el("div", { "class":"grid" });
-    cat.items.forEach(function(a){
-      var col = Pop.color(a.c);
-      var t = Pop.el("a", { "class":"tile", href:a.href });
-      t.style.setProperty("--c", col[0]);
-      t.style.setProperty("--c-dark", col[1]);
-      t.innerHTML =
-        '<span class="ico">'+a.ico+'</span>' +
-        '<span class="name">'+a.name+'</span>' +
-        '<span class="desc">'+a.desc+'</span>' +
-        '<span class="go">Play →</span>';
-      grid.appendChild(t);
+
+  function renderHub(){
+    var copy = hubCopy(), studio = isStudio();
+    main.innerHTML = "";
+    copy.categories.forEach(function(cat){
+      var h = Pop.el("h2", { "class":"cat" });
+      if(!studio && cat.icon) h.innerHTML = '<span>'+cat.icon+'</span>' + cat.title;
+      else h.textContent = cat.title;
+      main.appendChild(h);
+      var grid = Pop.el("div", { "class":"grid" });
+      cat.items.forEach(function(a){
+        var col = Pop.color(a.c);
+        var t = Pop.el("a", { "class":"tile", href:a.href });
+        t.style.setProperty("--c", col[0]);
+        t.style.setProperty("--c-dark", col[1]);
+        t.innerHTML =
+          ((!studio && a.ico) ? '<span class="ico">'+a.ico+'</span>' : "") +
+          '<span class="name">'+a.name+'</span>' +
+          '<span class="desc">'+a.desc+'</span>' +
+          '<span class="go">'+copy.play+'</span>';
+        grid.appendChild(t);
+      });
+      main.appendChild(grid);
     });
-    main.appendChild(grid);
-  });
+  }
+
+  renderChrome();
+  renderHub();
 
   // Install-as-app support
   var deferred = null, installBtn = Pop.$("installBtn"), iosHint = Pop.$("iosHint");

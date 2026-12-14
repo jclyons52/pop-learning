@@ -151,6 +151,8 @@
     }
     put("overrides", {});
     put("plan", {});
+    // the look follows the band unless a grown-up pinned one, so re-apply it
+    if (Pop.theme && Pop.theme.apply) Pop.theme.apply();
     return k;
   }
 

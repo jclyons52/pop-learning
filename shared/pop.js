@@ -160,6 +160,7 @@
       if (!p) return null;
       lsSet(CURRENT_KEY, p.id);
       applySavedVoice(); // each child can have their own voice
+      applyTheme(); // …and their own look, from their band or an override
       return p;
     },
     create: function (name, avatar, band, level) {
@@ -228,6 +229,178 @@
     drop: dropPart,
   };
 
+  /* ---------- themes: the look follows the age band ----------
+     One attribute on <html> decides the whole look (shared/pop.css):
+       data-theme="crayon"  the chunky crayon box — the default, unchanged
+       data-theme="studio"  Year 3 and up: tighter type, denser layout, flat
+                            muted palette with one accent, no bounce/squash,
+                            no toy emoji in chrome (game artwork keeps its
+                            pictures), score/accuracy always on screen.
+     Year 3-4 and Year 5-6 default to studio; every younger band stays crayon.
+     A grown-up can override it per profile in the Grown-up Corner, so the
+     override lives in one app-wide map (profile id -> theme) instead of as
+     per-learner data — a device with no profiles still has a look. */
+  var THEMES_KEY = "pop-themes";
+  var THEMES = ["crayon", "studio"];
+  /** @type {Record<string, boolean>} */
+  var STUDIO_BANDS = { y34: true, y56: true };
+
+  /** The look a band gets when nobody has overridden it.
+      @param {any} band @returns {string} */
+  function themeFor(band) {
+    return STUDIO_BANDS[String(band || "")] === true ? "studio" : "crayon";
+  }
+  /** @param {any} theme @returns {string|null} */
+  function cleanTheme(theme) {
+    var t = String(theme);
+    return THEMES.indexOf(t) > -1 ? t : null;
+  }
+  /** @returns {Record<string, string>} */
+  function themeMap() {
+    try {
+      var m = JSON.parse(lsGet(THEMES_KEY) || "{}");
+      return m && typeof m === "object" ? m : {};
+    } catch (e) {
+      return {};
+    }
+  }
+  /** A grown-up's override for one profile, or null when the band decides.
+      @param {string} id @returns {string|null} */
+  function savedTheme(id) {
+    return cleanTheme(themeMap()[id]);
+  }
+  /** @param {string} id @param {string|null} theme null clears the override */
+  function storeTheme(id, theme) {
+    var m = themeMap(), t = cleanTheme(theme);
+    if (t) m[id] = t;
+    else delete m[id];
+    lsSet(THEMES_KEY, JSON.stringify(m));
+  }
+  /** The look the current learner should see. @returns {string} */
+  function currentTheme() {
+    var p = currentProfile();
+    return savedTheme(p.id) || themeFor(p.level);
+  }
+
+  /* Chrome emoji get wrapped in <span class="pop-emoji"> so studio can drop
+     them by CSS alone — no game page is edited to lose its 🔊 or 🏠. Game
+     artwork (.card, .label, .objrow, .choice …) is deliberately left alone. */
+  var HAS_EMOJI = /\p{Extended_Pictographic}/u;
+  var EMOJI_RUN = /(?:\p{Extended_Pictographic}|\uFE0F|\u200D)+/gu;
+  var CHROME = ".controls, .topbar, .bottom, .tap-hint, .say";
+
+  /** @param {Element|null|undefined} root */
+  function wrapChromeEmoji(root) {
+    if (!root || !document.createTreeWalker) return;
+    var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+    /** @type {Text[]} */
+    var texts = [];
+    var n = walker.nextNode();
+    while (n) {
+      var t = /** @type {Text} */ (n);
+      if (HAS_EMOJI.test(t.nodeValue || "")) texts.push(t);
+      n = walker.nextNode();
+    }
+    texts.forEach(function (t) {
+      var parent = t.parentNode;
+      // already wrapped: re-wrapping our own span would nest forever
+      if (
+        !parent || (parent.nodeType === 1 && /** @type {Element} */ (parent).classList.contains("pop-emoji"))
+      ) {
+        return;
+      }
+      var frag = document.createDocumentFragment();
+      var text = t.nodeValue || "", last = 0, m;
+      EMOJI_RUN.lastIndex = 0;
+      while ((m = EMOJI_RUN.exec(text))) {
+        if (m.index > last) frag.appendChild(document.createTextNode(text.slice(last, m.index)));
+        frag.appendChild(el("span", { "class": "pop-emoji", text: m[0] }));
+        last = m.index + m[0].length;
+      }
+      if (!frag.childNodes.length) return;
+      if (last < text.length) frag.appendChild(document.createTextNode(text.slice(last)));
+      parent.replaceChild(frag, t);
+    });
+  }
+  /** Chrome containers currently on the page. @returns {Element[]} */
+  function chromeHosts() {
+    return Array.prototype.slice.call(document.querySelectorAll(CHROME));
+  }
+  /** Pages rewrite their own labels ("🔊 Sound" -> "🔇 Sound"), which throws the
+      wrappers away, so re-wrap when chrome text changes while studio is on.
+      Our own wrapping is idempotent, so this settles after one extra pass. */
+  var chromeWatcher = null;
+  function watchChrome() {
+    if (chromeWatcher || !window.MutationObserver) return;
+    chromeWatcher = new MutationObserver(function (records) {
+      for (var i = 0; i < records.length; i++) {
+        var target = records[i].target;
+        var node = target && target.nodeType === 1 ? /** @type {Element} */ (target) : target?.parentElement;
+        var host = node && typeof node.closest === "function" ? node.closest(CHROME) : null;
+        if (host) wrapChromeEmoji(host);
+      }
+    });
+    chromeWatcher.observe(document.body, { childList: true, subtree: true, characterData: true });
+  }
+  function unwatchChrome() {
+    if (!chromeWatcher) return;
+    chromeWatcher.disconnect();
+    chromeWatcher = null;
+  }
+
+  /** Score and accuracy for the current learner, from the per-game progress
+      record — the numbers studio keeps on screen.
+      @returns {{score:number, seen:number, right:number, acc:number}} */
+  function stats() {
+    var p = loadProgress(), seen = 0, right = 0;
+    for (var g in p) {
+      for (var k in p[g]) {
+        seen += p[g][k].seen || 0;
+        right += p[g][k].right || 0;
+      }
+    }
+    return { score: right, seen: seen, right: right, acc: seen ? right / seen : 0 };
+  }
+
+  /** The score/accuracy line studio shows in a game's footer. The hub has no
+      .bottom, so it simply doesn't appear there. */
+  function renderHud() {
+    var bottom = document.querySelector(".bottom");
+    var existing = document.getElementById("popHud");
+    if (!bottom || currentTheme() !== "studio") {
+      if (existing) existing.remove();
+      return;
+    }
+    /** @type {HTMLElement|null} */
+    var hud = existing;
+    if (!hud) {
+      hud = /** @type {HTMLElement} */ (el("div", { "class": "pop-hud", id: "popHud" }));
+      bottom.appendChild(hud);
+    }
+    var s = stats();
+    // "Correct" is this profile's all-time total, so it can't be confused with
+    // the per-round "Score" several games show in the same footer.
+    hud.textContent = "Correct " + s.score + " · Accuracy " + (s.seen ? Math.round(s.acc * 100) + "%" : "—");
+  }
+
+  /** Put the current learner's look on the page. One attribute plus the few
+      things CSS can't reach on its own. @returns {string} the theme in force */
+  function applyTheme() {
+    var theme = currentTheme();
+    document.documentElement.setAttribute("data-theme", theme);
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", theme === "studio" ? "#f4f4f2" : "#FA5252");
+    if (theme === "studio") {
+      chromeHosts().forEach(wrapChromeEmoji);
+      watchChrome();
+    } else {
+      unwatchChrome();
+    }
+    renderHud();
+    return theme;
+  }
+  applyTheme();
+
   /* ---------- sound state (shared across apps) ---------- */
   var soundOn = true;
   try {
@@ -242,6 +415,26 @@
   }
   function getSound() {
     return soundOn;
+  }
+
+  /* Sound has two channels. The reading voice (TTS and the phoneme respellings)
+     follows the mute toggle above and nothing else. Effect clips — the recorded
+     audio in sounds/manifest.json — are a separate setting, and older bands
+     start with them off: Pop.sound() just falls back to the voice instead of
+     playing a clip. No effect clips ship yet, so today this is a default waiting
+     for its audio rather than a change anyone can hear. */
+  var FX_KEY = "pop-fx";
+  var fxStored = lsGet(FX_KEY); // "on" | "off" | null (null = follow the theme)
+  /** @returns {boolean} */
+  function getEffects() {
+    if (fxStored === "on") return true;
+    if (fxStored === "off") return false;
+    return currentTheme() !== "studio";
+  }
+  /** @param {boolean} on */
+  function setEffects(on) {
+    fxStored = on ? "on" : "off";
+    lsSet(FX_KEY, fxStored);
   }
 
   /* ---------- progress store (per-game, per-item mastery) ----------
@@ -308,6 +501,7 @@
       if (correct) e.right++;
       p[game][key] = e;
       writePart("progress", JSON.stringify(p));
+      renderHud(); // studio keeps the score/accuracy line live
       syncProgress(p);
     } catch (e) {}
   }
@@ -460,7 +654,9 @@
      device voice reading the respelling ("buh"/"shh") lower and slower. */
   function sound(text) {
     if (!soundOn) return;
-    var key = String(text), file = soundClips[key];
+    // the clip channel is an effect: studio bands start with it off and hear
+    // the voice instead (see getEffects)
+    var key = String(text), file = getEffects() ? soundClips[key] : null;
     if (file) {
       cancel();
       if (!clipAudio) clipAudio = new Audio();
@@ -741,6 +937,26 @@
     openVoiceModal: openVoiceModal,
     setSound: setSound,
     getSound: getSound,
+    setEffects: setEffects,
+    getEffects: getEffects,
+    theme: {
+      names: THEMES,
+      /** band -> the look it gets by default */
+      of: themeFor,
+      current: currentTheme,
+      /** a profile's override, or null when its band decides */
+      override: function (id) {
+        return savedTheme(id == null ? currentProfile().id : id);
+      },
+      /** set (or clear, with null) the override for one profile, and apply it.
+          @param {string|null} theme @param {string} [id] defaults to current */
+      set: function (theme, id) {
+        storeTheme(id == null ? currentProfile().id : id, theme);
+        return applyTheme();
+      },
+      apply: applyTheme,
+    },
+    stats: stats,
     profile: profileApi,
     progress: {
       all: loadProgress,

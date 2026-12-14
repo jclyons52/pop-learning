@@ -145,6 +145,15 @@
         <select id="bandSel" aria-label="Age band"></select>
         <span class="stage-mode" id="bandMode"></span>
       </div>
+      <div class="band-row">
+        <span class="stage-label">🎨 Look</span>
+        <select id="themeSel" aria-label="Look for this profile">
+          <option value="">Follow the age band</option>
+          <option value="crayon">Crayon — big, playful</option>
+          <option value="studio">Studio — Year 3+</option>
+        </select>
+        <span class="stage-mode" id="themeMode"></span>
+      </div>
       <div class="stage-row">
         <div class="stage-block">
           <span class="stage-label">📖 Reading stage</span>
@@ -441,7 +450,24 @@
     $("nMode").textContent = info.numbers.auto ? "advancing automatically" : "set by you";
     $("autoBtn").hidden = info.reading.auto && info.numbers.auto;
     var s = Pop.plan.streak();
-    $("pStreak").textContent = s > 0 ? ("🔥 " + s + (s===1 ? " day" : " day streak")) : "No streak yet — finish a plan to start one";
+    $("pStreak").textContent = s > 0 ? (("🔥 ") + s + (s===1 ? " day" : " day streak")) : "No streak yet — finish a plan to start one";
+    refreshTheme();
+  }
+  /* The look: normally it follows the age band, but a grown-up can pin one
+     profile to crayon or studio here. Stored per profile by Pop.theme. */
+  function refreshTheme(){
+    var sel = $("themeSel"), mode = $("themeMode");
+    if(!sel || !Pop.theme) return;
+    var ov = Pop.theme.override();
+    sel.value = ov || "";
+    if(mode) mode.textContent = ov ? "set by you" : "from the age band (" + Pop.theme.current() + ")";
+  }
+  if($("themeSel")){
+    $("themeSel").addEventListener("change", function(){
+      if(!Pop.theme) return;
+      Pop.theme.set(this.value || null); // also re-applies it to this page
+      refreshTheme();
+    });
   }
   function nudge(track, delta){
     var info = Pop.plan.stageInfo()[track];
