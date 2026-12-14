@@ -382,7 +382,9 @@
   }
 
   function wordEl(word){
-    var leadMatch = word.match(/^[^A-Za-z']+/), trailMatch = word.match(/[^A-Za-z']+$/);
+    // a word core is letters, digits and apostrophes: "40", "1974" and "1960s"
+    // are things a child can tap and hear, not punctuation
+    var leadMatch = word.match(/^[^A-Za-z0-9']+/), trailMatch = word.match(/[^A-Za-z0-9']+$/);
     var lead = leadMatch ? leadMatch[0] : "";
     var trail = trailMatch ? trailMatch[0] : "";
     var end = word.length - trail.length;
