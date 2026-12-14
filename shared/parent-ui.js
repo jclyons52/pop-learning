@@ -31,11 +31,19 @@
     return GAME_NAMES[id] || prettify(id);
   }
 
+  /* Bands whose Story Pop serves passages — mirrors PASSAGE_YEARS in
+     scripts/packs.ts. Only those readers can record a comprehension type, so
+     only their grown-up sees the comprehension panel. */
+  var PASSAGE_BANDS = { y34: true, y56: true };
+
   /**
    * Render the core progress UI into the provided container.
    * This is used by both the offline PWA parent corner and the server-side Teacher Dashboard.
+   * `opts.band` (optional) is the learner's band key: pass it when known, so
+   * panels that only apply to some bands (comprehension) can be left out.
    */
-  Pop.renderParentUI = function (progress, container) {
+  Pop.renderParentUI = function (progress, container, opts) {
+    var band = opts && typeof opts.band === "string" ? opts.band : null;
     container.innerHTML = ""; // Clear existing
 
     var gameIds = [];
@@ -190,7 +198,75 @@
     tablePanel.appendChild(table);
     container.appendChild(tablePanel);
 
-    // --- 5) Reassuring note ---
+    // --- 5) Reading comprehension: which kind of question is wobbly ---
+    // Story Pop's passage mode records every answer under `story` with a
+    // `type:` key (see apps/story-pop.html), so the three kinds of thinking a
+    // comprehension question asks for can be read apart from the per-item keys.
+    // A band that serves no passages can never record one, so it gets no panel:
+    // an empty table would only promise something that cannot happen. A caller
+    // that doesn't know the band (the server dashboard) sees the neutral panel.
+    if (!band || PASSAGE_BANDS[band]) {
+      var TYPES = [
+        ["literal", "Literal"],
+        ["inference", "Inference"],
+        ["mainIdea", "Main idea"],
+      ];
+      var storyGame = progress.story || {};
+      var typeRows = TYPES.map(function (t) {
+        var e = storyGame["type:" + t[0]] || { seen: 0, right: 0 };
+        return { key: t[0], label: t[1], seen: e.seen || 0, right: e.right || 0 };
+      });
+      var answered = 0, weakest = null;
+      typeRows.forEach(function (r) {
+        answered += r.seen;
+        if (r.seen >= 3 && (!weakest || r.right / r.seen < weakest.right / weakest.seen)) weakest = r;
+      });
+
+      var compPanel = Pop.el("section", { "class": "panel", style: "margin-top: clamp(16px, 3vh, 24px);" });
+      compPanel.appendChild(Pop.el("h2", { text: "📖 Reading comprehension" }));
+      compPanel.appendChild(
+        Pop.el("p", {
+          "class": "sub",
+          text: "The longer passages ask three kinds of question. This is where each one stands.",
+        }),
+      );
+
+      var compTable = Pop.el("table", { "class": "games" });
+      compTable.innerHTML =
+        '<thead><tr><th>Question type</th><th class="right">Tries</th><th class="right">Right</th><th class="right">Accuracy</th></tr></thead>';
+      var compBody = Pop.el("tbody");
+      typeRows.forEach(function (r) {
+        var acc = r.seen ? Math.round((r.right / r.seen) * 100) : null;
+        var accCls = acc === null ? "" : (acc >= 80 ? " good" : (acc >= 50 ? " shaky" : ""));
+        var tr = Pop.el("tr");
+        tr.appendChild(Pop.el("td", { "class": "name", text: r.label }));
+        tr.appendChild(Pop.el("td", { "class": "right", text: String(r.seen) }));
+        tr.appendChild(Pop.el("td", { "class": "right", text: String(r.right) }));
+        var accTd = Pop.el("td", { "class": "right" });
+        accTd.appendChild(
+          Pop.el("span", { "class": "acc-pill" + accCls, text: acc === null ? "–" : acc + "%" }),
+        );
+        tr.appendChild(accTd);
+        compBody.appendChild(tr);
+      });
+      compTable.appendChild(compBody);
+      compPanel.appendChild(compTable);
+      compPanel.appendChild(Pop.el("p", {
+        "class": "shelf-caption",
+        text: !answered
+          ? (band
+            ? "No passage answers yet — Story Pop's longer texts start this record."
+            : "No passage answers yet.")
+          : (weakest
+            ? weakest.label + " questions are the wobbliest so far (" + weakest.right + " of " +
+              weakest.seen +
+              " right). That is the one to talk through together."
+            : "Not enough answers yet to say which type is hardest — a few more passages will show it."),
+      }));
+      container.appendChild(compPanel);
+    }
+
+    // --- 6) Reassuring note ---
     var note = Pop.el("section", { "class": "note", style: "margin-top: clamp(16px, 3vh, 24px);" });
     note.innerHTML =
       "<b>How to use Pop Learning:</b> little and often works best — a few minutes a day beats a long session. Celebrate the effort rather than the score, and let her tap freely and explore; there's no way to get it wrong here. The numbers above are just for you — they're a gentle guide, not a report card.";

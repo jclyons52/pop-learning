@@ -243,7 +243,10 @@
 (function(){
   "use strict";
   
-  Pop.renderParentUI(Pop.progress.all(), document.getElementById("progress-root"));
+  // the band decides which panels apply: a band with no passages has no
+  // comprehension record to show (see PASSAGE_BANDS in shared/parent-ui.js)
+  var who = (window.Pop && Pop.profile) ? Pop.profile.current() : null;
+  Pop.renderParentUI(Pop.progress.all(), document.getElementById("progress-root"), { band: who && who.level });
 
 
 

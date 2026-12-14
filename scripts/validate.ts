@@ -154,6 +154,31 @@ precache
   .filter((f) => f.startsWith("content/") && f.endsWith(".js"))
   .forEach((f) => ok(packs.some((p) => p.rel === f), `${f} is precached but not a manifest pack`));
 
+/* ---------------- passages: registered in the plan, and unique by slug ------- */
+// A passage pack is only worth having if the daily plan can send a reader to the
+// game that serves it, so the serving slug must appear in that band's reading
+// stages (plan-core). Slugs are also unique across the tree: they are how a
+// passage is named in the brief, the comment table and its own progress notes.
+const passageSlugs = new Set<string>();
+packs.forEach((p) => {
+  const passages = (p.data as any)?.passages;
+  if (!Array.isArray(passages) || !passages.length) return;
+  passages.forEach((item: any) => {
+    const slug = String(item?.slug || "");
+    if (!slug) return;
+    ok(!passageSlugs.has(slug), `passage slug "${slug}" is used by more than one pack`);
+    passageSlugs.add(slug);
+  });
+  const served = (manifest.bands[p.band]?.areas?.[p.area]?.games || []) as string[];
+  const stages = C.trackStages(p.band, "reading") as Array<{ games: string[] }>;
+  ok(
+    served.some((slug) => stages.some((stage) => stage.games.includes(slug))),
+    `${p.rel} serves passages, but none of its games (${
+      served.join(", ")
+    }) are in the ${p.band} reading stages`,
+  );
+});
+
 C.READING.concat(C.NUMBERS).forEach((stage) =>
   stage.games.forEach((slug) => {
     ok(C.GAMES[slug], `stage "${stage.name}" lists unknown game "${slug}"`);

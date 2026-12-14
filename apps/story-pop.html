@@ -64,6 +64,79 @@
   .next-btn:active{ transform:translateY(6px); box-shadow:0 0 0 #2B8A3E; }
   .next-btn:focus-visible{ outline:3px solid #2B2440; outline-offset:3px; }
   .next-btn.hidden{ display:none; }
+
+  /* ---------- two views: a short story (younger bands) or a passage ---------- */
+  .view{ display:flex; flex-direction:column; align-items:center; gap:clamp(14px,3vh,26px); width:100%; }
+  .view.hidden{ display:none; }
+
+  /* ---------- mode switch, only shown when the band has passages ---------- */
+  .modes{
+    display:flex; gap:6px; background:#fff; border-radius:999px; padding:5px;
+    box-shadow:0 5px 0 var(--shadow);
+  }
+  .modes.hidden{ display:none; }
+  .mode{
+    border:none; cursor:pointer; font-family:var(--font); font-weight:700;
+    font-size:clamp(.85rem,3.6vw,1rem); letter-spacing:.01em;
+    background:transparent; color:var(--ink-soft); border-radius:999px;
+    padding:10px clamp(14px,4vw,20px);
+  }
+  .mode.on{ background:var(--ink); color:#fff; }
+  .mode:focus-visible{ outline:3px solid #4DABF7; outline-offset:2px; }
+
+  /* ---------- the passage: scrolls on its own, one tap = one word or sentence ---------- */
+  .pcard{
+    width:min(94vw, 660px); background:#fff; border-radius:24px;
+    padding:clamp(16px,4.4vw,24px); box-shadow:0 7px 0 var(--shadow);
+    display:flex; flex-direction:column; gap:10px;
+  }
+  .phead{ display:flex; align-items:baseline; gap:8px; flex-wrap:wrap; }
+  .phead h2{ margin:0; font-size:clamp(1.1rem,4.6vw,1.4rem); font-weight:700; line-height:1.25; }
+  .tag{
+    font-size:.7rem; font-weight:700; text-transform:uppercase; letter-spacing:.05em;
+    background:#EFE3CE; color:var(--ink-soft); border-radius:999px; padding:4px 10px; white-space:nowrap;
+  }
+  .passage{
+    max-height:46vh; overflow-y:auto; -webkit-overflow-scrolling:touch;
+    font-size:clamp(1rem,4vw,1.15rem); line-height:1.65; padding-right:6px;
+    scroll-behavior:smooth;
+  }
+  .passage p{ margin:0 0 .85em; }
+  .passage p:last-child{ margin-bottom:0; }
+  .sent{ border-radius:7px; cursor:pointer; transition:background .12s ease; }
+  .sent.lit{ background:#FFF3BF; }
+  .w{ cursor:pointer; border-radius:5px; }
+  .w:active{ background:#FFE8A3; }
+  .w.gloss{
+    font-weight:600; text-decoration:underline dotted #B08968;
+    text-decoration-thickness:2px; text-underline-offset:3px;
+  }
+  .w.gloss.on{ background:#FFD43B; }
+  .phint{ margin:0; font-size:.78rem; font-weight:600; color:var(--ink-soft); }
+
+  /* the gloss bubble: one tap on a tricky word and its meaning appears here */
+  .tip{
+    position:fixed; z-index:60; max-width:min(84vw,340px);
+    background:var(--ink); color:#fff; font-size:.86rem; font-weight:600; line-height:1.4;
+    padding:10px 13px; border-radius:14px; box-shadow:0 8px 20px rgba(0,0,0,.28);
+    pointer-events:none;
+  }
+  .tip.hidden{ display:none; }
+
+  /* ---------- passage questions ---------- */
+  .pmeta{
+    text-align:center; font-size:.78rem; font-weight:700; letter-spacing:.05em;
+    text-transform:uppercase; color:var(--ink-soft);
+  }
+  .option.long{ text-transform:none; font-weight:600; font-size:clamp(.98rem,4vw,1.15rem); text-align:left; }
+  .explain{
+    display:flex; flex-direction:column; gap:6px;
+    background:#EBFBEE; border-radius:16px; padding:12px 14px;
+    font-size:clamp(.92rem,3.7vw,1.02rem); font-weight:600; line-height:1.45; color:var(--ink);
+  }
+  .explain.hidden{ display:none; }
+  .explain .why{ color:#2B8A3E; }
+  .explain q{ font-weight:500; font-style:italic; color:var(--ink-soft); }
 </style>
 </head>
 <body>
@@ -81,22 +154,59 @@
   </header>
 
   <main class="stage">
-    <div class="card" id="card" aria-label="Story">
-      <div class="lines" id="lines"></div>
+    <div class="modes hidden" id="modes" role="group" aria-label="Choose a reading mode">
+      <button class="mode" id="modeStory" aria-pressed="false">Short story</button>
+      <button class="mode" id="modePassage" aria-pressed="true">Passage</button>
     </div>
 
-    <div class="nav">
-      <button class="arrow" id="prevBtn" aria-label="Previous story">←</button>
-      <button class="say" id="readBtn" aria-label="Read the whole story">📖 Read story</button>
-      <button class="arrow" id="nextBtn" aria-label="Next story">→</button>
+    <!-- ============ short story (unchanged) ============ -->
+    <div class="view" id="storyView">
+      <div class="card" id="card" aria-label="Story">
+        <div class="lines" id="lines"></div>
+      </div>
+
+      <div class="nav">
+        <button class="arrow" id="prevBtn" aria-label="Previous story">←</button>
+        <button class="say" id="readBtn" aria-label="Read the whole story">📖 Read story</button>
+        <button class="arrow" id="nextBtn" aria-label="Next story">→</button>
+      </div>
+
+      <button class="say" id="qBtn" aria-label="Show the question" style="background:#845EF7;color:#fff;box-shadow:0 6px 0 #6741D9;">❓ Question</button>
+
+      <div class="qbox hidden" id="qbox">
+        <div class="question" id="question"></div>
+        <div class="options" id="options"></div>
+        <button class="next-btn hidden" id="nextStoryBtn">Next story ➜</button>
+      </div>
     </div>
 
-    <button class="say" id="qBtn" aria-label="Show the question" style="background:#845EF7;color:#fff;box-shadow:0 6px 0 #6741D9;">❓ Question</button>
+    <!-- ============ passage (Year 3 and up) ============ -->
+    <div class="view hidden" id="passageView">
+      <div class="pcard">
+        <div class="phead">
+          <span class="tag" id="pYear"></span>
+          <span class="tag" id="pGenre"></span>
+          <h2 id="pTitle"></h2>
+        </div>
+        <div class="passage" id="passage" tabindex="0" aria-label="Passage"></div>
+        <p class="phint">Tap a word to hear it, or tap the sentence around it. Words with a dotted line have a meaning.</p>
+      </div>
 
-    <div class="qbox hidden" id="qbox">
-      <div class="question" id="question"></div>
-      <div class="options" id="options"></div>
-      <button class="next-btn hidden" id="nextStoryBtn">Next story ➜</button>
+      <div class="nav">
+        <button class="arrow" id="pPrev" aria-label="Previous passage">←</button>
+        <button class="say" id="pRead" aria-label="Read the whole passage">📖 Read passage</button>
+        <button class="arrow" id="pNext" aria-label="Next passage">→</button>
+      </div>
+
+      <button class="say" id="pQBtn" aria-label="Show the questions" style="background:#845EF7;color:#fff;box-shadow:0 6px 0 #6741D9;">❓ Questions</button>
+
+      <div class="qbox hidden" id="pqbox">
+        <div class="pmeta" id="pmeta"></div>
+        <div class="question" id="pquestion"></div>
+        <div class="options" id="poptions"></div>
+        <div class="explain hidden" id="pexplain"></div>
+        <button class="next-btn hidden" id="pnext">Next question ➜</button>
+      </div>
     </div>
   </main>
 
@@ -105,21 +215,35 @@
     <div class="progress"><i id="bar"></i></div>
   </footer>
 
+  <div class="tip hidden" id="tip" role="status" aria-live="polite"></div>
+
 <script src="../shared/profile-core.js"></script>
 <script src="../shared/pop.js"></script>
 <script src="../shared/data.js"></script>
+<script src="../shared/content.js"></script>
 <script>
 (function(){
   "use strict";
   var $ = Pop.$;
 
-  var STORIES = Pop.data.stories;
-  var pos = 0, answered = false, triedWrong = false;
+  var STORIES = Pop.data.stories;   // the bundled Foundations copy; the band's pack replaces it
+  var PASSAGES = [];                // Year 3+ packs only — Story Pop's passage mode
+  var GENRES = { narrative:"Narrative", information:"Information", persuasive:"Persuasive" };
+  var TYPES = { literal:"Literal", inference:"Inference", mainIdea:"Main idea" };
+  var MODE = "story", pPos = 0, tipTimer = 0;
 
   var card=$("card"), linesEl=$("lines"), counter=$("counter"), bar=$("bar"),
       qbox=$("qbox"), questionEl=$("question"), optionsEl=$("options"),
       nextStoryBtn=$("nextStoryBtn"), qBtn=$("qBtn");
 
+  var modesEl=$("modes"), storyView=$("storyView"), passageView=$("passageView"),
+      pTitle=$("pTitle"), pYear=$("pYear"), pGenre=$("pGenre"), passageEl=$("passage"),
+      pqbox=$("pqbox"), pmeta=$("pmeta"), pquestion=$("pquestion"), poptions=$("poptions"),
+      pexplain=$("pexplain"), pnext=$("pnext"), pQBtn=$("pQBtn"), tipEl=$("tip");
+
+  var pos = 0, answered = false, triedWrong = false;
+
+  /* ---------- short story mode (the original game) ---------- */
   function current(){ return STORIES[pos]; }
 
   function clearLit(){
@@ -147,8 +271,7 @@
     qBtn.style.display = "";
     nextStoryBtn.classList.add("hidden");
 
-    counter.textContent = (pos+1) + " / " + STORIES.length;
-    bar.style.width = ((pos+1)/STORIES.length*100) + "%";
+    if(MODE === "story") setCounter(pos + 1, STORIES.length);
 
     if(animate){ card.classList.remove("pop"); void card.offsetWidth; card.classList.add("pop"); }
   }
@@ -156,10 +279,6 @@
   function readStory(){
     var s = current(), kids = Array.prototype.slice.call(linesEl.children);
     clearLit();
-    var parts = s.lines.map(function(text, i){
-      return { text:text, gap:450, _i:i };
-    });
-    // highlight each line as it is spoken
     var i = 0;
     function step(){
       if(i >= kids.length) return;
@@ -167,9 +286,7 @@
       kids[i].classList.add("lit");
       i++;
     }
-    // drive highlight in step with speech using a lightweight sequence
     Pop.speakSeq(s.lines.map(function(text){ return { text:text, gap:450 }; }));
-    // visual highlight: approximate by stepping on an interval tied to line count
     step();
     var iv = setInterval(function(){
       if(i >= kids.length){ clearInterval(iv); return; }
@@ -217,11 +334,350 @@
     render(true);
   }
 
+  /* ---------- shared footer ---------- */
+  function setCounter(n, total){
+    counter.textContent = n + " / " + total;
+    bar.style.width = (n / total * 100) + "%";
+  }
+
+  /* ---------- passage mode ----------
+     One paragraph per block; each sentence is tappable as a whole and each word
+     inside it is tappable on its own, so hearing one word never reads the page. */
+
+  var SENTS = [], GLOSS = {};
+
+  function sentencesOf(para){
+    var out = [], start = 0, i = 0, c, j;
+    for(; i < para.length; i++){
+      c = para.charAt(i);
+      if(c === "." || c === "!" || c === "?"){
+        j = i + 1;
+        while(j < para.length && /["'”’)]/.test(para.charAt(j))) j++;
+        if(j >= para.length || /\s/.test(para.charAt(j))){
+          out.push(para.slice(start, j).trim());
+          start = j;
+          i = j - 1;
+        }
+      }
+    }
+    if(start < para.length) out.push(para.slice(start).trim());
+    return out.filter(function(s){ return !!s; });
+  }
+
+  function hideTip(){
+    if(tipTimer) { clearTimeout(tipTimer); tipTimer = 0; }
+    tipEl.classList.add("hidden");
+  }
+
+  function showTip(node, text){
+    tipEl.textContent = text;
+    tipEl.classList.remove("hidden");
+    var r = node.getBoundingClientRect(), w = tipEl.offsetWidth, h = tipEl.offsetHeight;
+    var left = Math.min(Math.max(8, r.left + r.width / 2 - w / 2), window.innerWidth - w - 8);
+    var top = r.bottom + 8;
+    if(top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 8);
+    tipEl.style.left = left + "px";
+    tipEl.style.top = top + "px";
+    tipTimer = setTimeout(hideTip, 3200);
+  }
+
+  function wordEl(word){
+    var leadMatch = word.match(/^[^A-Za-z']+/), trailMatch = word.match(/[^A-Za-z']+$/);
+    var lead = leadMatch ? leadMatch[0] : "";
+    var trail = trailMatch ? trailMatch[0] : "";
+    var end = word.length - trail.length;
+    var bare = end > lead.length ? word.slice(lead.length, end) : "";
+    if(!bare) return Pop.el("span", { "class":"w", text:word }); // punctuation only
+    var meaning = GLOSS[bare.toLowerCase()];
+    var attrs = { "class": "w" + (meaning ? " gloss" : ""), text: meaning ? bare : word };
+    if(meaning){
+      attrs.title = meaning;
+      attrs["aria-label"] = bare + ": " + meaning + ". Tap to hear the word.";
+    }
+    var w = Pop.el("span", attrs);
+    w.addEventListener("click", function(e){
+      e.stopPropagation();
+      clearLitSents();
+      hideTip();
+      if(meaning){
+        w.classList.add("on");
+        showTip(w, bare + " — " + meaning);
+        setTimeout(function(){ w.classList.remove("on"); }, 1800);
+      }
+      Pop.speak(bare);
+    });
+    // a glossed word keeps its punctuation outside the dotted underline
+    if(!meaning || (!lead && !trail)) return w;
+    var frag = document.createDocumentFragment();
+    if(lead) frag.appendChild(document.createTextNode(lead));
+    frag.appendChild(w);
+    if(trail) frag.appendChild(document.createTextNode(trail));
+    return frag;
+  }
+
+  function sentenceEl(text){
+    var s = Pop.el("span", { "class":"sent", "aria-label":"Read sentence: " + text });
+    text.split(/\s+/).forEach(function(word, i){
+      if(i) s.appendChild(document.createTextNode(" "));
+      if(word) s.appendChild(wordEl(word));
+    });
+    s.addEventListener("click", function(){
+      clearLitSents();
+      hideTip();
+      s.classList.add("lit");
+      Pop.speak(text);
+    });
+    return s;
+  }
+
+  function clearLitSents(){
+    SENTS.forEach(function(x){ x.node.classList.remove("lit"); });
+  }
+
+  function keepVisible(node){
+    var box = passageEl.getBoundingClientRect(), r = node.getBoundingClientRect();
+    if(r.top < box.top || r.bottom > box.bottom) passageEl.scrollTop += (r.top - box.top) - 12;
+  }
+
+  function renderPassage(animate){
+    var p = PASSAGES[pPos];
+    if(!p) return;
+    pTitle.textContent = p.title;
+    pYear.textContent = "Year " + p.year;
+    pGenre.textContent = GENRES[p.genre] || p.genre;
+
+    GLOSS = {};
+    (p.gloss || []).forEach(function(g){ GLOSS[String(g[0]).toLowerCase()] = g[1]; });
+
+    SENTS = [];
+    passageEl.innerHTML = "";
+    passageEl.scrollTop = 0;
+    p.text.forEach(function(para){
+      var pel = Pop.el("p");
+      sentencesOf(para).forEach(function(sent, i){
+        if(i) pel.appendChild(document.createTextNode(" "));
+        var node = sentenceEl(sent);
+        pel.appendChild(node);
+        SENTS.push({ text:sent, node:node });
+      });
+      passageEl.appendChild(pel);
+    });
+
+    stopReading();
+    hideTip();
+    pqbox.classList.add("hidden");
+    pQBtn.style.display = "";
+    pnext.classList.add("hidden");
+    pexplain.classList.add("hidden");
+
+    if(MODE === "passage") setCounter(pPos + 1, PASSAGES.length);
+
+    if(animate){
+      var cardEl = passageView.querySelector(".pcard");
+      cardEl.classList.remove("pop");
+      void cardEl.offsetWidth;
+      cardEl.classList.add("pop");
+    }
+  }
+
+  var readTimer = 0;
+
+  function stopReading(){
+    if(readTimer){ clearInterval(readTimer); readTimer = 0; }
+    Pop.cancel();
+  }
+
+  function readPassage(){
+    if(!SENTS.length) return;
+    stopReading();
+    if(Pop.getSound()){
+      Pop.speakSeq(SENTS.map(function(s){
+        return {
+          text: s.text,
+          gap: 240,
+          onstart: function(){
+            clearLitSents();
+            s.node.classList.add("lit");
+            keepVisible(s.node);
+          },
+        };
+      }));
+      return;
+    }
+    // sound is off: still walk the passage sentence by sentence, so the button
+    // always does something visible
+    var i = 0;
+    function step(){
+      if(i >= SENTS.length){
+        if(readTimer){ clearInterval(readTimer); readTimer = 0; }
+        return;
+      }
+      clearLitSents();
+      SENTS[i].node.classList.add("lit");
+      keepVisible(SENTS[i].node);
+      i++;
+    }
+    step();
+    readTimer = setInterval(step, 2600);
+  }
+
+  function pGo(dir){
+    stopReading();
+    hideTip();
+    pPos = (pPos + dir + PASSAGES.length) % PASSAGES.length;
+    renderPassage(true);
+  }
+
+  /* ---------- passage questions ----------
+     Four per passage: two literal, one inference, one main idea. Mastery is
+     recorded per question type under the `story` game, so the Grown-up Corner
+     can say which type is the wobbly one. */
+
+  var QS = [], qPos = 0, qDone = [], qRecorded = [];
+
+  function optionOrder(q, i){
+    // rotate the four options so the correct one is not always first
+    var order = [], n = q.options.length, k;
+    for(k = 0; k < n; k++) order.push((i + k) % n);
+    return order;
+  }
+
+  function showQuestions(){
+    var p = PASSAGES[pPos];
+    if(!p) return;
+    pQBtn.style.display = "none";
+    pqbox.classList.remove("hidden");
+    QS = p.questions;
+    qPos = 0;
+    qDone = [];
+    qRecorded = [];
+    renderQuestion();
+  }
+
+  function renderQuestion(){
+    var q = QS[qPos];
+    if(!q) return;
+    pmeta.textContent = "Question " + (qPos + 1) + " of " + QS.length + " · " + (TYPES[q.type] || q.type);
+    pquestion.textContent = q.q;
+    poptions.innerHTML = "";
+    pexplain.innerHTML = "";
+    pexplain.classList.add("hidden");
+    pnext.classList.add("hidden");
+    pnext.textContent = (qPos + 1 < QS.length) ? "Next question ➜" : "Next passage ➜";
+
+    optionOrder(q, pPos + qPos).forEach(function(idx){
+      var text = q.options[idx];
+      var b = Pop.el("button", {
+        "class":"option long",
+        text:text,
+        "aria-label":"Answer: " + text,
+      });
+      b.addEventListener("click", function(){ choosePassage(b, idx === q.answer); });
+      poptions.appendChild(b);
+    });
+    Pop.speak(q.q);
+  }
+
+  function recordType(q, right){
+    if(qRecorded[qPos]) return;
+    qRecorded[qPos] = true;
+    Pop.progress.record("story", "type:" + q.type, right);
+  }
+
+  function choosePassage(btn, correct){
+    if(qDone[qPos]) return;
+    var q = QS[qPos];
+    if(correct){
+      qDone[qPos] = true;
+      btn.classList.add("correct");
+      Array.prototype.forEach.call(poptions.children, function(n){ if(n !== btn) n.classList.add("dim"); });
+      recordType(q, true);
+      Pop.sparkle(btn);
+
+      pexplain.innerHTML = "";
+      var why = Pop.el("div", { "class": "why" });
+      why.appendChild(Pop.el("b", { text: "Why: " }));
+      why.appendChild(document.createTextNode(q.because));
+      pexplain.appendChild(why);
+      var line = Pop.el("div");
+      line.appendChild(document.createTextNode("In the text: "));
+      line.appendChild(Pop.el("q", { text: q.sentence }));
+      pexplain.appendChild(line);
+      pexplain.classList.remove("hidden");
+      pnext.classList.remove("hidden");
+      Pop.speakSeq([{ text:"That's right.", gap:220 }, { text:q.because || "" }]);
+    } else {
+      btn.classList.add("wrong", "dim");
+      recordType(q, false);
+      Pop.speak("Try again.");
+      setTimeout(function(){ btn.classList.remove("wrong"); }, 420);
+    }
+  }
+
+  function nextQuestion(){
+    if(qPos + 1 < QS.length){
+      qPos++;
+      renderQuestion();
+      return;
+    }
+    // all four answered: on to the next passage, questions closed
+    Pop.cancel();
+    pPos = (pPos + 1) % PASSAGES.length;
+    renderPassage(true);
+  }
+
+  /* ---------- mode switching ---------- */
+  function setMode(mode){
+    if(mode === "passage" && !PASSAGES.length) mode = "story";
+    MODE = mode;
+    stopReading();
+    hideTip();
+    storyView.classList.toggle("hidden", mode !== "story");
+    passageView.classList.toggle("hidden", mode !== "passage");
+    $("modeStory").classList.toggle("on", mode === "story");
+    $("modePassage").classList.toggle("on", mode === "passage");
+    $("modeStory").setAttribute("aria-pressed", String(mode === "story"));
+    $("modePassage").setAttribute("aria-pressed", String(mode === "passage"));
+    if(mode === "passage") renderPassage(false); else render(false);
+  }
+
+  /* ---------- boot: the band's reading pack decides what this page offers ---------- */
+  function apply(data){
+    if(data && data.stories && data.stories.length) STORIES = data.stories;
+    PASSAGES = (data && data.passages) || [];
+    // a band that serves passages has taught its reader to decode: start there
+    if(PASSAGES.length) modesEl.classList.remove("hidden");
+    pos = 0;
+    pPos = 0;
+    setMode(PASSAGES.length ? "passage" : "story");
+  }
+
+  var bandLoad = (window.PopContent)
+    ? PopContent.load(PopContent.currentBand(), "reading").then(apply, function(){ apply(null); })
+    : null;
+
   $("prevBtn").addEventListener("click", function(){ go(-1); });
   $("nextBtn").addEventListener("click", function(){ go(1); });
   $("readBtn").addEventListener("click", readStory);
   qBtn.addEventListener("click", showQuestion);
   nextStoryBtn.addEventListener("click", function(){ go(1); });
+
+  $("pPrev").addEventListener("click", function(){ pGo(-1); });
+  $("pNext").addEventListener("click", function(){ pGo(1); });
+  $("pRead").addEventListener("click", readPassage);
+  pQBtn.addEventListener("click", showQuestions);
+  pnext.addEventListener("click", nextQuestion);
+
+  $("modeStory").addEventListener("click", function(){ setMode("story"); });
+  $("modePassage").addEventListener("click", function(){ setMode("passage"); });
+
+  document.addEventListener("click", function(e){
+    if(tipEl.classList.contains("hidden")) return;
+    if(e.target === tipEl) return;
+    var isGloss = e.target && e.target.classList && e.target.classList.contains("gloss");
+    if(!isGloss) hideTip();
+  });
+  passageEl.addEventListener("scroll", hideTip);
 
   var soundBtn = $("soundBtn");
   soundBtn.setAttribute("aria-pressed", String(Pop.getSound()));
@@ -232,8 +688,15 @@
     this.innerHTML = on ? "🔊 Sound" : "🔇 Sound";
   });
 
-  Pop.onArrows(function(){ go(-1); }, function(){ go(1); }, readStory);
-  render(false);
+  Pop.onArrows(
+    function(){ if(MODE === "passage") pGo(-1); else go(-1); },
+    function(){ if(MODE === "passage") pGo(1); else go(1); },
+    function(){ if(MODE === "passage") readPassage(); else readStory(); }
+  );
+
+  // nothing is drawn until the band's pack answers — a missing pack falls back
+  // to the bundled Foundations stories inside PopContent.load()
+  if(!bandLoad) apply(null);
 })();
 </script>
 </body>

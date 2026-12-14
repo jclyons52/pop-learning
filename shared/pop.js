@@ -650,7 +650,13 @@
   function currentVoiceName() {
     return voice ? voice.name : null;
   }
+  /** Bumped by every cancel(): a speaking sequence captures the generation it
+      started in and refuses to continue once it has moved on. Without this an
+      interrupted utterance still fires `end` on most engines, and the sequence
+      would cheerfully speak its next line into the newly rendered page. */
+  var seqGen = 0;
   function cancel() {
+    seqGen++;
     if ("speechSynthesis" in window) speechSynthesis.cancel();
   }
 
@@ -714,17 +720,23 @@
     cancel();
     speechSynthesis.speak(utter("Hi! I'm your reading helper. The cat sat on the mat.", { rate: 0.9 }));
   }
-  /* Speak a list of parts in order, with optional gaps — used for blending.
-     parts: [{ text, rate, pitch, gap }]   (gap = ms pause after the part) */
+  /* Speak a list of parts in order, with optional gaps — used for blending and
+     for reading a passage sentence by sentence.
+     parts: [{ text, rate, pitch, gap, onstart }]   (gap = ms pause after the part;
+     onstart fires as a part begins, so a page can highlight the line being read)
+     Any cancel() — or a later speakSeq — ends this sequence for good. */
   function speakSeq(parts) {
     if (!soundOn || !("speechSynthesis" in window) || !parts.length) return;
-    cancel();
+    cancel(); // stop whatever is speaking, then take a fresh generation
+    var mine = ++seqGen;
     var i = 0;
     function next() {
-      if (i >= parts.length || !soundOn) return;
+      if (seqGen !== mine || i >= parts.length || !soundOn) return;
       var p = parts[i++];
       var u = utter(p.text, p);
+      if (typeof p.onstart === "function") u.onstart = p.onstart;
       u.onend = function () {
+        if (seqGen !== mine) return; // cancelled mid-part: do not chain on
         if (p.gap) setTimeout(next, p.gap);
         else next();
       };

@@ -24,10 +24,27 @@ export const AREA_KEYS: Record<string, string[]> = {
     "vowelTeams",
     "phonicsCheck",
   ],
-  reading: ["sightSets", "sentences", "stories"],
+  reading: ["sightSets", "sentences", "stories", "passages"],
   maths: ["numberWords", "countObjects", "shapes"],
   words: ["animals", "colors", "firstWords"],
 };
+
+/** Which school years each band's `passages` may be written for. A band that
+    isn't listed here serves no passage texts at all: Story Pop's passage mode is
+    for readers who can already decode, not for the phonics bands. */
+export const PASSAGE_YEARS: Record<string, number[]> = {
+  y34: [3, 4],
+  y56: [5, 6],
+};
+
+/** The four question types every passage must carry, in order. Two literal
+    questions check the reader can find what the text says; `inference` and
+    `mainIdea` check what it means. Mastery is recorded per type, which is why
+    the mix is fixed rather than free-form. */
+export const QUESTION_TYPES = ["literal", "literal", "inference", "mainIdea"];
+
+/** Passage word-count window (the brief: 150-350 words). */
+export const PASSAGE_WORDS = { min: 150, max: 350 };
 
 /** Size budgets (the brief): one pack stays small, the whole set stays cacheable. */
 export const LIMITS = { packBytes: 40 * 1024, totalBytes: 350 * 1024 };
@@ -205,6 +222,14 @@ function textOf(key: string, data: any): string[] {
     case "sightSets":
       // the word itself is a heart word; its sentence is the text to check
       return rows.flatMap((set) => set.map((p: unknown[]) => String(p[1])));
+    case "passages":
+      // A passage is comprehension text for a reader who can already decode:
+      // 150-350 words of real vocabulary, by definition beyond what the band's
+      // grapheme list has taught. Decodability is the wrong test here, so the
+      // passage rules in shapeErrors() check shape and evidence instead:
+      // word count, the fixed question mix, and every answer's supporting
+      // sentence quoted verbatim from the text.
+      return [];
     default:
       return [];
   }
@@ -237,6 +262,8 @@ function idsOf(key: string, data: any): string[] {
       return rows.flatMap((set) => set.map((p: unknown[]) => String(p[0])));
     case "stories":
       return rows.map((s) => String((s.lines || [])[0] || ""));
+    case "passages":
+      return rows.map((s) => String(s.slug || ""));
     case "shapes":
       return rows.map((s) => String(s.name));
     case "animals":
@@ -248,8 +275,9 @@ function idsOf(key: string, data: any): string[] {
   }
 }
 
-/** Shape checks the games depend on. */
-function shapeErrors(key: string, data: any): string[] {
+/** Shape checks the games depend on. `bandKey` is the band the pack sits in, so
+    a rule can be band-relative (which school years a passage may be written for). */
+function shapeErrors(key: string, data: any, bandKey = ""): string[] {
   const out: string[] = [];
   if (key === "sounds") {
     const s = data.sounds;
@@ -337,6 +365,91 @@ function shapeErrors(key: string, data: any): string[] {
       if (!Number.isInteger(s.answer) || s.answer < 0 || s.answer >= (s.options || []).length) {
         out.push(`stories[${i}].answer should index one of its options`);
       }
+    });
+  }
+  if (key === "passages") {
+    const years = PASSAGE_YEARS[bandKey];
+    if (!years) {
+      out.push(
+        `the "${bandKey}" band serves no passages (only ${Object.keys(PASSAGE_YEARS).join(", ")} do)`,
+      );
+    }
+    rows.forEach((p: any, i: number) => {
+      const at = `passages[${i}]`;
+      const slug = String(p.slug || "");
+      if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) {
+        out.push(`${at} needs a lowercase hyphenated slug (got "${slug}")`);
+      }
+      if (typeof p.title !== "string" || !p.title.trim()) out.push(`${at} "${slug}" needs a title`);
+      if (typeof p.year !== "number" || !Number.isInteger(p.year)) {
+        out.push(`${at} "${slug}" needs an integer year`);
+      } else if (years && !years.includes(p.year)) {
+        out.push(
+          `${at} "${slug}" is written for year ${p.year}, which the "${bandKey}" band does not serve (${
+            years.join(", ")
+          })`,
+        );
+      }
+      if (!["narrative", "information", "persuasive"].includes(String(p.genre))) {
+        out.push(`${at} "${slug}" genre should be narrative, information or persuasive (got "${p.genre}")`);
+      }
+      const paras = Array.isArray(p.text) ? p.text : [];
+      if (paras.length < 2) out.push(`${at} "${slug}" needs at least 2 paragraphs`);
+      paras.forEach((para: any, j: number) => {
+        if (typeof para !== "string" || !para.trim()) out.push(`${at}.text[${j}] should be text`);
+      });
+      const flat = paras.join(" ");
+      const words = flat.trim() ? flat.trim().split(/\s+/).length : 0;
+      if (words < PASSAGE_WORDS.min || words > PASSAGE_WORDS.max) {
+        out.push(
+          `${at} "${slug}" is ${words} words (passages run ${PASSAGE_WORDS.min}-${PASSAGE_WORDS.max})`,
+        );
+      }
+      // exactly two tricky words, each really in the text, so a tap-to-hear gloss can't dangle
+      const gloss = Array.isArray(p.gloss) ? p.gloss : [];
+      if (gloss.length !== 2) out.push(`${at} "${slug}" needs exactly 2 glossed words (got ${gloss.length})`);
+      gloss.forEach((g: any, j: number) => {
+        if (!Array.isArray(g) || g.length !== 2 || !g[0] || !g[1]) {
+          out.push(`${at}.gloss[${j}] should be [word, meaning]`);
+          return;
+        }
+        if (!new RegExp(`\\b${escapeRe(String(g[0]))}\\b`, "i").test(flat)) {
+          out.push(`${at}.gloss[${j}] "${g[0]}" does not appear in the passage`);
+        }
+      });
+      // the fixed question mix, in order: two literal, one inference, one main idea
+      const qs = Array.isArray(p.questions) ? p.questions : [];
+      const types = qs.map((q: any) => String(q.type));
+      if (types.join(",") !== QUESTION_TYPES.join(",")) {
+        out.push(
+          `${at} "${slug}" questions should be ${QUESTION_TYPES.join(", ")} (got ${
+            types.join(", ") || "none"
+          })`,
+        );
+      }
+      qs.forEach((q: any, j: number) => {
+        const qat = `${at}.questions[${j}]`;
+        if (typeof q.q !== "string" || !q.q.trim()) out.push(`${qat} needs a question`);
+        const opts = Array.isArray(q.options) ? q.options : [];
+        if (opts.length !== 4) out.push(`${qat} needs exactly 4 options (got ${opts.length})`);
+        opts.forEach((o: any, k: number) => {
+          if (typeof o !== "string" || !o.trim()) out.push(`${qat}.options[${k}] should be text`);
+        });
+        const lowered = opts.map((o: any) => String(o).trim().toLowerCase());
+        if (new Set(lowered).size !== lowered.length) out.push(`${qat} lists the same option twice`);
+        if (!Number.isInteger(q.answer) || q.answer < 0 || q.answer >= opts.length) {
+          out.push(`${qat} answer should index one of its options`);
+        }
+        if (typeof q.because !== "string" || !q.because.trim()) {
+          out.push(`${qat} needs a one-line "because…" explanation`);
+        }
+        // the evidence rule: the answer must quote its own passage, word for word
+        if (typeof q.sentence !== "string" || !q.sentence.trim()) {
+          out.push(`${qat} needs the sentence from the passage that proves the answer`);
+        } else if (!flat.includes(q.sentence)) {
+          out.push(`${qat} supporting sentence is not quoted from the passage: "${q.sentence}"`);
+        }
+      });
     });
   }
   if (key === "numberWords") {
@@ -466,7 +579,7 @@ export function checkPacks(opts: CheckOptions): string[] {
       if (pack.bytes > limits.packBytes) {
         errors.push(`${entry.file} is ${kb(pack.bytes)} (budget ${kb(limits.packBytes)} per pack)`);
       }
-      checkPackData(entry.file, area, pack.data || {}, band, inventory, errors);
+      checkPackData(entry.file, area, pack.data || {}, b, band, inventory, errors);
     });
   });
   packs.forEach((p) => {
@@ -504,6 +617,7 @@ function checkPackData(
   rel: string,
   area: string,
   data: any,
+  bandKey: string,
   band: BandEntry,
   inventory: string[],
   errors: string[],
@@ -515,7 +629,7 @@ function checkPackData(
     if (!allowed.includes(key)) errors.push(`${rel} defines "${key}", which is not a ${area} key`);
   });
   keys.filter((k) => allowed.includes(k)).forEach((key) => {
-    shapeErrors(key, data).forEach((e) => errors.push(`${rel}: ${e}`));
+    shapeErrors(key, data, bandKey).forEach((e) => errors.push(`${rel}: ${e}`));
     const ids = idsOf(key, data);
     const seen = new Set<string>();
     ids.forEach((id) => {
@@ -544,6 +658,11 @@ function checkPackData(
 
 function kb(n: number): string {
   return (n / 1024).toFixed(1) + " KB";
+}
+
+/** Escape a literal string for use inside a RegExp. */
+function escapeRe(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 /** JSON with sorted object keys, so two trees compare regardless of key order. */

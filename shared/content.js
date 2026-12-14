@@ -28,7 +28,7 @@
       "vowelTeams",
       "phonicsCheck",
     ],
-    reading: ["sightSets", "sentences", "stories"],
+    reading: ["sightSets", "sentences", "stories", "passages"],
     maths: ["numberWords", "countObjects", "shapes"],
     words: ["animals", "colors", "firstWords"],
   };
