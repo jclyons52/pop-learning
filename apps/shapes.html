@@ -2,7 +2,7 @@
 <html lang="en-AU">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Shape Pop · Pop Learning</title>
 <link rel="stylesheet" href="../shared/pop.css" />
 <style>
@@ -65,7 +65,7 @@
       <span class="prompt-shape" id="promptShape">⭐</span>
       <span class="prompt-say">🔊 Say it again</span>
     </button>
-    <div class="choices" id="choices" aria-label="Tap the named shape"></div>
+    <div class="choices" id="choices" aria-label="Tap the named shape" role="group"></div>
     <div class="tap-hint" id="hint">👆 tap the shape you hear</div>
   </main>
 
@@ -128,6 +128,7 @@
 
     hint.textContent = "👆 tap the shape you hear";
     counter.textContent = (pos+1) + " / " + ROUNDS;
+    Pop.nameCard(card, "Press Enter to hear the shape again.");
     bar.style.width = ((pos+1)/ROUNDS*100) + "%";
     setTimeout(speakPrompt, 250);
   }
@@ -140,13 +141,15 @@
       locked = true;
       btn.classList.add("correct");
       Pop.sparkle(card);
-      score++; scoreEl.textContent = "⭐ " + score;
+      score++; Pop.setScore(score);
       Pop.speak("Yes! That's a " + targetName + "!");
+      Pop.feedback(true, targetName, score);
       setTimeout(next, 1100);
     } else {
       btn.classList.add("wrong", "dim");
       hint.textContent = "Not quite — find the " + targetName + "!";
       Pop.speak("Try again.");
+      Pop.feedback(false, "Try again.");
       setTimeout(function(){ btn.classList.remove("wrong"); }, 420);
     }
   }
@@ -170,6 +173,21 @@
     var on = !Pop.getSound(); Pop.setSound(on);
     this.setAttribute("aria-pressed", String(on));
     this.innerHTML = on ? "🔊 Sound" : "🔇 Sound";
+  });
+
+  /* One key map for the whole page (shared/pop.js dispatches it):
+       1-9     pick an answer
+       Enter   hear the question again
+       right   move on to the next round (there is no previous round to return to)
+       Escape  back to the hub */
+  Pop.keys({
+    next: next,
+    confirm: speakPrompt,
+    pick: function(i){
+      var btn = choicesEl.children[i];
+      if(btn && !btn.disabled) btn.click();
+    },
+    back: Pop.exitToHub
   });
 
   newRound();

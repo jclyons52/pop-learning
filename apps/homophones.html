@@ -2,7 +2,7 @@
 <html lang="en-AU">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Homophones · Pop Learning</title>
 <link rel="stylesheet" href="../shared/pop.css" />
 <style>
@@ -78,11 +78,14 @@
     <div class="card" id="card" aria-live="polite">
       <div class="plate">
         <span class="sentence" id="sentence"></span>
-        <button class="say-btn" id="hearBtn" aria-label="Hear the sentence">🔊 Hear it</button>
+        <button class="say-btn" id="hearBtn" aria-label="Hear it, the sentence">🔊 Hear it</button>
       </div>
     </div>
 
     <div class="options" id="options" role="group" aria-label="Choose the missing word"></div>
+
+    <!-- the typed answer row is built by shared/pop.js (Pop.typedAnswer) -->
+    <div id="typeMode" hidden></div>
 
     <div class="echo hidden" id="echo" role="status" aria-live="polite"></div>
 
@@ -116,7 +119,9 @@
   var opts = [];   // [{ text, wrong }] in the order drawn
 
   var card=$("card"), sentenceEl=$("sentence"), optionsEl=$("options"), echoEl=$("echo"),
-      scoreEl=$("score"), counter=$("counter"), bar=$("bar");
+      scoreEl=$("score"), counter=$("counter"), bar=$("bar"), typeModeEl=$("typeMode");
+
+  var mode = "choose";
 
   function current(){ return ITEMS[pos] || null; }
 
@@ -159,6 +164,12 @@
 
     counter.textContent = (pos + 1) + " / " + ITEMS.length;
     bar.style.width = ((pos + 1) / ITEMS.length * 100) + "%";
+    paintMode();
+    typed.clear();
+    if(mode === "type"){
+      Pop.announce("Sentence " + (pos + 1) + " of " + ITEMS.length + ". Type the missing word.");
+      typed.focus();
+    }
   }
 
   function choose(i, btn){
@@ -169,20 +180,7 @@
     // the first answer is the attempt that counts, as in Story Pop
     if(!recorded){ recorded = true; Pop.progress.record(GID, item.sentence, right); }
 
-    if(right){
-      locked = true;
-      btn.classList.add("correct");
-      Array.prototype.forEach.call(optionsEl.children, function(n){ if(n !== btn) n.classList.add("dim"); });
-      Pop.sparkle(btn);
-      score++; scoreEl.textContent = "⭐ " + score;
-      echoEl.innerHTML = "";
-      echoEl.appendChild(Pop.el("b", { text:"Rule: " }));
-      echoEl.appendChild(document.createTextNode(item.rule));
-      echoEl.classList.remove("hidden");
-      Pop.speak(item.sentence.replace(GAP, item.answer));
-      setTimeout(function(){ go(1); }, 1700);
-      return;
-    }
+    if(right){ succeed(btn); return; }
 
     btn.classList.add("wrong");
     setTimeout(function(){ btn.classList.remove("wrong"); btn.classList.add("dim"); }, 420);
@@ -193,6 +191,44 @@
     echoEl.classList.remove("hidden");
     card.classList.remove("bad"); void card.offsetWidth; card.classList.add("bad");
     Pop.speak("Not quite. " + o.wrong + ".");
+    Pop.feedback(false, o.wrong);
+  }
+
+  /** the round is won: same ending whether the word was tapped or typed */
+  function succeed(btn){
+    var item = current();
+    if(!item) return;
+    locked = true;
+    if(btn){
+      btn.classList.add("correct");
+      Array.prototype.forEach.call(optionsEl.children, function(n){ if(n !== btn) n.classList.add("dim"); });
+    }
+    Pop.sparkle(btn || card);
+    score++; Pop.setScore(score);
+    echoEl.innerHTML = "";
+    echoEl.appendChild(Pop.el("b", { text:"Rule: " }));
+    echoEl.appendChild(document.createTextNode(item.rule));
+    echoEl.classList.remove("hidden");
+    Pop.speak(item.sentence.replace(GAP, item.answer));
+    Pop.feedback(true, item.sentence.replace(GAP, item.answer), score);
+    setTimeout(function(){ go(1); }, 1700);
+  }
+
+  /** typed answer: the same acceptance rule as every other typed game */
+  function submitTyped(value){
+    if(locked) return;
+    var item = current();
+    if(!item) return;
+    var right = Pop.sameWord(value, item.answer);
+    if(!recorded){ recorded = true; Pop.progress.record(GID, item.sentence, right); }
+    if(right){ typed.mark(true, true); succeed(null); return; }
+    typed.mark(false);
+    Pop.speak("Not quite. Try again.");
+    Pop.feedback(false, "Try again.");
+    setTimeout(function(){
+      typed.clear();
+      typed.focus();
+    }, 700);
   }
 
   function go(dir){
@@ -206,14 +242,31 @@
     if(item) Pop.speak(spoken(item));
   }
 
-  document.addEventListener("keydown", function(e){
-    if(e.key === "Backspace" || e.key === "Escape"){ e.preventDefault(); echoEl.classList.add("hidden"); return; }
-    if(/^[1-9]$/.test(e.key)){
-      var i = Number(e.key) - 1;
-      var btn = optionsEl.children[i];
-      if(btn){ e.preventDefault(); choose(i, btn); }
+  /* typing: the shared field and the shared acceptance rule. One toggle in the
+     controls row, remembered on the device. */
+  var typed = Pop.typedAnswer({
+    label: "Type the missing word, then press Enter",
+    placeholder: "type the word",
+    buttonLabel: "Check my word",
+    onSubmit: submitTyped
+  });
+  typeModeEl.appendChild(typed.row);
+
+  function paintMode(){
+    optionsEl.hidden = (mode === "type");
+    typeModeEl.hidden = (mode !== "type");
+  }
+  var toggle = Pop.modeToggle({
+    key: "homophones",
+    typingLabel: "⌨ Type it",
+    choosingLabel: "🎯 Choose",
+    onChange: function(typing){
+      mode = typing ? "type" : "choose";
+      paintMode();
+      newRound();
     }
   });
+  mode = toggle.typing() ? "type" : "choose";
 
   card.addEventListener("click", function(e){ if(e.target !== $("hearBtn")) hearIt(); });
   $("hearBtn").addEventListener("click", function(e){ e.stopPropagation(); hearIt(); });
@@ -229,7 +282,22 @@
     this.innerHTML = on ? "🔊 Sound" : "🔇 Sound";
   });
 
-  Pop.onArrows(function(){ go(-1); }, function(){ go(1); }, hearIt);
+  /* One key map for the whole page: ← → move, 1-9 pick a word, Enter hears the
+     sentence again, Escape closes the rule or leaves the game. */
+  Pop.keys({
+    prev: function(){ go(-1); },
+    next: function(){ go(1); },
+    confirm: hearIt,
+    pick: function(i){
+      if(mode === "type"){ typed.input.focus(); return; }
+      var btn = optionsEl.children[i];
+      if(btn) choose(i, btn);
+    },
+    back: function(){
+      if(!echoEl.classList.contains("hidden")){ echoEl.classList.add("hidden"); return; }
+      Pop.exitToHub();
+    }
+  });
 
   function apply(data, triedFallback){
     var list = (data && data.homophones) || [];

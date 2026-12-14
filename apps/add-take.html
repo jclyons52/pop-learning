@@ -2,7 +2,7 @@
 <html lang="en-AU">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Add &amp; Take · Pop Learning</title>
 <link rel="stylesheet" href="../shared/pop.css" />
 <style>
@@ -65,7 +65,7 @@
       </div>
     </div>
     <div class="controls">
-      <button class="ctrl" id="rangeBtn" aria-pressed="false" aria-label="Change number range">to 10</button>
+      <button class="ctrl" id="rangeBtn" aria-pressed="false" aria-label="to 10, change the number range">to 10</button>
       <button class="ctrl" id="soundBtn" aria-pressed="true" aria-label="Toggle sound">🔊 Sound</button>
     </div>
   </header>
@@ -76,7 +76,7 @@
       <div class="objrow" id="objrow"></div>
       <span class="prompt-say">🔊 Say it again</span>
     </button>
-    <div class="choices" id="choices" aria-label="Tap the answer"></div>
+    <div class="choices" id="choices" aria-label="Tap the answer" role="group"></div>
     <div class="tap-hint" id="hint">👆 what is the answer?</div>
   </main>
 
@@ -163,6 +163,7 @@
     hint.textContent = "👆 what is the answer?";
     counter.textContent = (pos+1) + " / " + ROUNDS;
     bar.style.width = ((pos+1)/ROUNDS*100) + "%";
+    Pop.nameCard(card, "Press Enter to hear the question again.");
     setTimeout(speakPrompt, 250);
   }
 
@@ -174,14 +175,17 @@
       locked = true;
       btn.classList.add("correct");
       Pop.sparkle(card);
-      score++; scoreEl.textContent = "⭐ " + score;
+      score++; Pop.setScore(score);
       var ansWord = answer === 0 ? "zero" : WORDS[answer-1];
-      Pop.speak(WORDS[a-1] + (op === "+" ? " plus " : " take away ") + WORDS[b-1] + " is " + ansWord);
+      var said = WORDS[a-1] + (op === "+" ? " plus " : " take away ") + WORDS[b-1] + " is " + ansWord;
+      Pop.speak(said);
+      Pop.feedback(true, said, score);
       setTimeout(next, 1100);
     } else {
       btn.classList.add("wrong", "dim");
       hint.textContent = "Not quite — count the pictures!";
       Pop.speak("Try again.");
+      Pop.feedback(false, "Try again.");
       setTimeout(function(){ btn.classList.remove("wrong"); }, 420);
     }
   }
@@ -201,6 +205,7 @@
   $("rangeBtn").addEventListener("click", function(){
     range = range === 10 ? 20 : 10;
     this.textContent = "to " + range;
+    this.setAttribute("aria-label", "to " + range + ", change the number range");
     this.setAttribute("aria-pressed", String(range === 20));
     newRound();
   });
@@ -212,6 +217,21 @@
     var on = !Pop.getSound(); Pop.setSound(on);
     this.setAttribute("aria-pressed", String(on));
     this.innerHTML = on ? "🔊 Sound" : "🔇 Sound";
+  });
+
+  /* One key map for the whole page (shared/pop.js dispatches it):
+       1-9     pick an answer
+       Enter   hear the question again
+       right   move on to the next round (there is no previous round to return to)
+       Escape  back to the hub */
+  Pop.keys({
+    next: next,
+    confirm: speakPrompt,
+    pick: function(i){
+      var btn = choicesEl.children[i];
+      if(btn && !btn.disabled) btn.click();
+    },
+    back: Pop.exitToHub
   });
 
   newRound();

@@ -2,7 +2,7 @@
 <html lang="en-AU">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Word Builders · Pop Learning</title>
 <link rel="stylesheet" href="../shared/pop.css" />
 <style>
@@ -93,11 +93,14 @@
       </div>
     </div>
 
-    <div class="bank" id="bank" role="group" aria-label="Word parts"></div>
+    <div class="bank" id="bank" role="group" aria-label="Word parts. Press 1 to 9 to pick a part."></div>
+
+    <!-- the typed answer row is built by shared/pop.js (Pop.typedAnswer) -->
+    <div id="typeMode" hidden></div>
 
     <div class="tools">
-      <button class="tool" id="undoBtn" aria-label="Take back the last part">⌫ Undo</button>
-      <button class="tool" id="hearBtn" aria-label="Hear the clue">🔊 Hear it</button>
+      <button class="tool" id="undoBtn" aria-label="Undo, take back the last part">⌫ Undo</button>
+      <button class="tool" id="hearBtn" aria-label="Hear it, the clue">🔊 Hear it</button>
     </div>
 
     <div class="echo hidden" id="echo" role="status" aria-live="polite"></div>
@@ -145,7 +148,10 @@
       tiles = [];       // the bank: { text, partIndex|null }
 
   var card=$("card"), clueEl=$("clue"), builtEl=$("built"), bankEl=$("bank"),
-      echoEl=$("echo"), scoreEl=$("score"), counter=$("counter"), bar=$("bar");
+      echoEl=$("echo"), scoreEl=$("score"), counter=$("counter"), bar=$("bar"),
+      typeModeEl=$("typeMode");
+
+  var mode = "tiles";
 
   function current(){ return ITEMS[pos] || null; }
 
@@ -224,6 +230,12 @@
     paintBuilt();
     counter.textContent = (pos + 1) + " / " + ITEMS.length;
     bar.style.width = ((pos + 1) / ITEMS.length * 100) + "%";
+    paintMode();
+    typed.clear();
+    if(mode === "type"){
+      Pop.announce("Word " + (pos + 1) + " of " + ITEMS.length + ". " + item.clue + ". Type the whole word.");
+      typed.focus();
+    }
   }
 
   function place(i){
@@ -257,16 +269,7 @@
     // the first completed build is the attempt that counts, as in Story Pop
     if(!recorded){ recorded = true; Pop.progress.record(GID, item.word, right); }
 
-    if(right){
-      locked = true;
-      card.classList.add("good");
-      builtEl.textContent = item.word;
-      Pop.sparkle(card);
-      score++; scoreEl.textContent = "⭐ " + score;
-      Pop.speak(item.word + ". " + item.meaning + ".");
-      setTimeout(function(){ go(1); }, 1300);
-      return;
-    }
+    if(right){ succeed(); return; }
 
     card.classList.remove("bad"); void card.offsetWidth; card.classList.add("bad");
     echoEl.innerHTML = "";
@@ -274,11 +277,43 @@
     echoEl.appendChild(document.createTextNode(item.parts.join(" + ") + " = " + item.word + " — " + item.meaning + "."));
     echoEl.classList.remove("hidden");
     Pop.speak("Not quite. " + item.parts.join(" plus ") + " makes " + item.word + ".");
+    Pop.feedback(false, item.parts.join(" plus ") + " makes " + item.word + ".");
     setTimeout(function(){
       placed = [];
       Array.prototype.forEach.call(bankEl.children, function(b){ b.classList.remove("used"); });
       paintBuilt();
     }, 900);
+  }
+
+  /** the word is built or typed correctly: one ending for both routes */
+  function succeed(){
+    var item = current();
+    if(!item) return;
+    locked = true;
+    card.classList.add("good");
+    builtEl.textContent = item.word;
+    Pop.sparkle(card);
+    score++; Pop.setScore(score);
+    Pop.speak(item.word + ". " + item.meaning + ".");
+    Pop.feedback(true, item.word + ". " + item.meaning + ".", score);
+    setTimeout(function(){ go(1); }, 1300);
+  }
+
+  /** typed answer: the whole word, folded the same way as every typed game */
+  function submitTyped(value){
+    if(locked) return;
+    var item = current();
+    if(!item) return;
+    var right = Pop.sameWord(value, item.word);
+    if(!recorded){ recorded = true; Pop.progress.record(GID, item.word, right); }
+    if(right){ typed.mark(true, true); succeed(); return; }
+    typed.mark(false);
+    Pop.speak("Not quite. Try again.");
+    Pop.feedback(false, "Try again.");
+    setTimeout(function(){
+      typed.clear();
+      typed.focus();
+    }, 700);
   }
 
   function go(dir){
@@ -293,15 +328,30 @@
     Pop.speak(item.clue.replace(/\+/g, " plus ") + " equals what?");
   }
 
-  /* keyboard: 1-9 tap a tile, Backspace takes one back, Enter hears the clue */
-  document.addEventListener("keydown", function(e){
-    if(e.key === "Backspace"){ e.preventDefault(); undo(); return; }
-    if(e.key === "Escape"){ undo(); return; }
-    if(/^[1-9]$/.test(e.key)){
-      var i = Number(e.key) - 1;
-      if(i < tiles.length){ e.preventDefault(); place(i); }
+  /* typing: the shared field and the shared acceptance rule */
+  var typed = Pop.typedAnswer({
+    label: "Type the whole word, then press Enter",
+    placeholder: "type the word",
+    buttonLabel: "Check my word",
+    onSubmit: submitTyped
+  });
+  typeModeEl.appendChild(typed.row);
+
+  function paintMode(){
+    bankEl.hidden = (mode === "type");
+    typeModeEl.hidden = (mode !== "type");
+  }
+  var toggle = Pop.modeToggle({
+    key: "word-builders",
+    typingLabel: "⌨ Type it",
+    choosingLabel: "🧩 Tiles",
+    onChange: function(typing){
+      mode = typing ? "type" : "tiles";
+      paintMode();
+      newRound();
     }
   });
+  mode = toggle.typing() ? "type" : "tiles";
 
   $("undoBtn").addEventListener("click", undo);
   $("hearBtn").addEventListener("click", hearIt);
@@ -317,7 +367,22 @@
     this.innerHTML = on ? "🔊 Sound" : "🔇 Sound";
   });
 
-  Pop.onArrows(function(){ go(-1); }, function(){ go(1); }, hearIt);
+  /* One key map: ← → move, 1-9 place a part, Enter hears the clue again,
+     Escape takes back the last part, or leaves the game when nothing is placed. */
+  Pop.keys({
+    prev: function(){ go(-1); },
+    next: function(){ go(1); },
+    confirm: hearIt,
+    pick: function(i){
+      if(mode === "type"){ typed.input.focus(); return; }
+      if(i < tiles.length) place(i);
+    },
+    back: function(){
+      if(mode === "type" && typed.value()){ typed.clear(); return; }
+      if(placed.length){ undo(); return; }
+      Pop.exitToHub();
+    }
+  });
 
   /* the band's pack decides the words; a band with no spelling pack borrows
      y34 rather than showing an empty card */

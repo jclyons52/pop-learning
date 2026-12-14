@@ -2,7 +2,7 @@
 <html lang="en-AU">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Animal Pop · Pop Learning</title>
 <link rel="stylesheet" href="../shared/pop.css" />
 <style>
@@ -65,6 +65,7 @@
     var A = current();
     emoji.textContent = A[1];
     word.textContent = A[0];
+    Pop.nameCard(card, "Press Enter to hear its name.");
     
     var pct = Math.round(((pos + 1) / ANIMALS.length) * 100);
     bar.style.width = pct + "%";
@@ -97,8 +98,16 @@
     this.innerHTML = on ? "🔊 Sound" : "🔇 Sound";
   });
 
-  Pop.onArrows(function(){go(-1);}, function(){go(1);}, function(){ Pop.sparkle(card); sayCurrent(); });
+  Pop.keys({
+    prev: function(){ go(-1); },
+    next: function(){ go(1); },
+    confirm: function(){ Pop.sparkle(card); sayCurrent(); },
+    back: Pop.exitToHub
+  });
   render(false);
+
+  // a card game navigates without moving focus: say each new card
+  Pop.followCard(card);
 })();
 </script>
 </body>

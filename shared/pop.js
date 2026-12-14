@@ -52,6 +52,27 @@
   function color(i) {
     return COLORS[((i % COLORS.length) + COLORS.length) % COLORS.length];
   }
+  /** Darken a palette hex towards the ink, so white text on it clears 4.5:1.
+      The crayon palette is chosen for how it looks behind a big glyph; the same
+      colour behind 14px text is 2:1, which is unreadable for a lot of people.
+      @param {string} hex e.g. "#FA5252" @param {number} [amount] 0..1, default 0.42
+      @returns {string} */
+  function shade(hex, amount) {
+    var t = amount == null ? 0.42 : amount;
+    var m = /^#?([0-9a-f]{6})$/i.exec(String(hex));
+    if (!m) return String(hex);
+    var n = parseInt(m[1], 16);
+    var r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+    // towards #1b1533: the ink at the bottom of the palette's shadow
+    var tr = 27, tg = 21, tb = 51;
+    var out = [r, g, b].map(function (c, i) {
+      var target = [tr, tg, tb][i];
+      return Math.round(c * (1 - t) + target * t);
+    });
+    return "#" + out.map(function (c) {
+      return (c < 16 ? "0" : "") + c.toString(16);
+    }).join("");
+  }
 
   /* ---------- profiles: one learner per profile on a shared device ----------
      Everything that belongs to a learner is stored under pop.<id>.<part>
@@ -335,7 +356,9 @@
       EMOJI_RUN.lastIndex = 0;
       while ((m = EMOJI_RUN.exec(text))) {
         if (m.index > last) frag.appendChild(document.createTextNode(text.slice(last, m.index)));
-        frag.appendChild(el("span", { "class": "pop-emoji", text: m[0] }));
+        // chrome emoji are decoration on a button that already has words or an
+        // aria-label, so a screen reader should skip them
+        frag.appendChild(el("span", { "class": "pop-emoji", "aria-hidden": "true", text: m[0] }));
         last = m.index + m[0].length;
       }
       if (!frag.childNodes.length) return;
@@ -430,12 +453,11 @@
     var theme = currentTheme();
     document.documentElement.setAttribute("data-theme", theme);
     setThemeColour(theme);
-    if (theme === "studio") {
-      chromeHosts().forEach(wrapChromeEmoji);
-      watchChrome();
-    } else {
-      unwatchChrome();
-    }
+    // Chrome emoji are wrapped in both looks: studio hides them by CSS, and the
+    // wrapper is aria-hidden either way, so a screen reader never reads
+    // "speaker with three sound waves" off a Sound button.
+    chromeHosts().forEach(wrapChromeEmoji);
+    watchChrome();
     renderHud();
     return theme;
   }
@@ -793,7 +815,7 @@
 
   /* ---------- sparkle confetti ---------- */
   function sparkle(target) {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (reducedMotion()) return;
     var r = (target || document.body).getBoundingClientRect();
     var icons = ["⭐", "✨", "🌟", "💫"];
     for (var i = 0; i < 6; i++) {
@@ -811,24 +833,365 @@
     }
   }
 
-  /* ---------- keyboard helpers ---------- */
-  function onArrows(prev, next, say) {
-    document.addEventListener("keydown", function (e) {
-      if (e.key === "ArrowRight") {
+  /* ---------- keyboard helpers ----------
+     One dispatcher for every game, opt-in through Pop.keys(map). A map is
+     { prev, next, confirm, back, pick(n), up, down }; only the keys the game
+     fills in do anything, so a page that has no "next" simply ignores →.
+     A game never binds its own document keydown: two handlers on one page
+     fight over Enter and Space, and only one of them can win. */
+  var keyMaps = [];
+  /** @param {any} t @returns {boolean} is the event aimed at a text field? */
+  function typingTarget(t) {
+    if (!t || t.nodeType !== 1) return false;
+    var tag = String(/** @type {Element} */ (t).tagName).toUpperCase();
+    return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" ||
+      /** @type {any} */ (t).isContentEditable === true;
+  }
+  /** A focused button or link already does the right thing on Enter/Space;
+      the game's own confirm must not fire on top of it. @param {any} t */
+  function isActivatable(t) {
+    if (!t || t.nodeType !== 1) return false;
+    var tag = String(/** @type {Element} */ (t).tagName).toUpperCase();
+    return tag === "BUTTON" || tag === "A" || tag === "SUMMARY";
+  }
+  function dispatchKey(e) {
+    if (!keyMaps.length) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    var map = keyMaps[keyMaps.length - 1];
+    var typing = typingTarget(e.target);
+    var key = e.key;
+    // In a text field every key belongs to the field: typing "1" is a one,
+    // not a request to pick option 1. Escape still leaves the round.
+    if (typing) {
+      if (key === "Escape" && map.back) {
         e.preventDefault();
-        next();
-      } else if (e.key === "ArrowLeft") {
+        map.back();
+      }
+      return;
+    }
+    if (isActivatable(e.target) && (key === "Enter" || key === " ")) return; // let the button be pressed
+    if (key === "ArrowLeft" && map.prev) {
+      e.preventDefault();
+      map.prev();
+      return;
+    }
+    if (key === "ArrowRight" && map.next) {
+      e.preventDefault();
+      map.next();
+      return;
+    }
+    if (key === "ArrowUp" && map.up) {
+      e.preventDefault();
+      map.up();
+      return;
+    }
+    if (key === "ArrowDown" && map.down) {
+      e.preventDefault();
+      map.down();
+      return;
+    }
+    if (/^[1-9]$/.test(key) && map.pick) {
+      // 1-9 map to the answer buttons in the order they are drawn; a game with
+      // fewer options ignores the keys past its last one.
+      e.preventDefault();
+      map.pick(Number(key) - 1);
+      return;
+    }
+    if ((key === "Enter" || key === " ") && map.confirm) {
+      e.preventDefault();
+      map.confirm();
+      return;
+    }
+    if (key === "Escape") {
+      if (map.back) {
         e.preventDefault();
-        prev();
-      } else if (e.key === " " || e.key === "Enter") {
-        if (
-          document.activeElement && document.activeElement.tagName === "BUTTON" &&
-          !document.activeElement.classList.contains("card")
-        ) return;
+        map.back();
+      } else {
+        exitToHub();
+      }
+    }
+  }
+  if (document.addEventListener) document.addEventListener("keydown", dispatchKey, false);
+  /** Opt a game in. Returns a function that takes it out again.
+      @param {any} map @returns {function(): void} */
+  function keys(map) {
+    if (!map || typeof map !== "object") return function () {};
+    keyMaps.push(map);
+    return function off() {
+      var i = keyMaps.indexOf(map);
+      if (i > -1) keyMaps.splice(i, 1);
+    };
+  }
+  /** "Escape to go back": the hub is the only place worth going back to. */
+  function exitToHub() {
+    location.href = new URL("index.html", ROOT).href;
+  }
+
+  /* ---------- accessibility: motion, announcements, the score ----------
+     A screen reader and a switch user both need the same three things the
+     sound gives everyone else: what happened, what the score is, and no
+     decoration in the way. */
+  /** @returns {boolean} the reader asked for no sparkle or bounce */
+  function reducedMotion() {
+    try {
+      return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    } catch (e) {
+      return false;
+    }
+  }
+  var liveEl = null;
+  /** The one polite live region every announcement goes through.
+      @returns {HTMLElement} */
+  function liveRegion() {
+    if (liveEl && document.body && document.body.contains(liveEl)) return liveEl;
+    liveEl = /** @type {HTMLElement} */ (el("div", {
+      "class": "pop-sr-only",
+      id: "popLive",
+      role: "status",
+      "aria-live": "polite",
+      "aria-atomic": "true",
+    }));
+    (document.body || document.documentElement).appendChild(liveEl);
+    return liveEl;
+  }
+  /** Say something to a screen reader. Text is cleared first and written on
+      the next tick so the same message twice ("Try again." twice in a row) is
+      announced both times instead of being swallowed as "no change".
+      @param {string} text */
+  function announce(text) {
+    if (!text) return;
+    var box = liveRegion();
+    box.textContent = "";
+    setTimeout(function () {
+      box.textContent = String(text);
+    }, 60);
+  }
+  // The region exists from the first paint, empty: a live region added to the
+  // DOM at the same moment as its text is not reliably announced.
+  (function bootLive() {
+    if (document.body) liveRegion();
+    else {document.addEventListener("DOMContentLoaded", function () {
+        liveRegion();
+      });}
+  })();
+  /** Correct/incorrect feedback: one announcement that reads the same thing the
+      voice says, followed by the round score so a deaf-blind reader can follow
+      the game. @param {boolean} ok @param {string} text @param {number} [score] */
+  function feedback(ok, text, score) {
+    announce(
+      (ok ? "Correct. " : "Not quite. ") + (text || "") + (score == null ? "" : " Score " + score + "."),
+    );
+  }
+  /** The game's visible score line, if it has one. @returns {HTMLElement|null} */
+  function scoreEl() {
+    return document.getElementById("score") || document.querySelector(".score");
+  }
+  /** Write the visible "⭐ 4" so it also reads as "Score 4": the star is
+      decoration, the words are for the screen reader, the number is both.
+      @param {number} n */
+  function setScore(n) {
+    var host = scoreEl();
+    if (!host) return;
+    host.setAttribute("aria-live", "polite");
+    host.setAttribute("aria-atomic", "true");
+    host.textContent = "";
+    host.appendChild(el("span", { "aria-hidden": "true", text: "⭐ " }));
+    host.appendChild(el("span", { "class": "pop-sr-only", text: "Score " }));
+    host.appendChild(document.createTextNode(String(n)));
+  }
+  /** Mark decoration as decoration, so a screen reader skips it.
+      @param {Element|null} node */
+  function decorative(node) {
+    if (node) node.setAttribute("aria-hidden", "true");
+  }
+  /** Keep a card game readable. A card game swaps its content without moving
+      focus, so a screen reader user pressing → would otherwise navigate in
+      silence: whenever the card's own aria-label changes, say it.
+      @param {Element|null} cardEl */
+  function followCard(cardEl) {
+    if (!cardEl || !window.MutationObserver) return;
+    var last = cardEl.getAttribute("aria-label") || "";
+    new MutationObserver(function () {
+      var now = cardEl.getAttribute("aria-label") || "";
+      if (now && now !== last) {
+        last = now;
+        announce(now);
+      }
+    }).observe(cardEl, { attributes: true, attributeFilter: ["aria-label"] });
+  }
+  /** Name a card from its own visible words plus an action hint, so the
+      accessible name contains what is on screen (WCAG 2.5.3): a voice-control
+      user saying "apple" hits the button that shows "apple". Setting a
+      hand-written label here instead is how "Letter A, for apple" ends up
+      failing to match the "A a apple" a child can see.
+      @param {Element|null} cardEl @param {string} [hint] */
+  function nameCard(cardEl, hint) {
+    if (!cardEl) return;
+    setTimeout(function () {
+      // every text node, in the order it is drawn, joined the way it reads:
+      // the raw textContent would glue "2", "4?" and "8" into "24?8"
+      var parts = [];
+      var walker = document.createTreeWalker(cardEl, NodeFilter.SHOW_TEXT, null);
+      var n = walker.nextNode();
+      while (n) {
+        var t = (n.nodeValue || "").replace(/\s+/g, " ").trim();
+        if (t) parts.push(t);
+        n = walker.nextNode();
+      }
+      var text = parts.join(" ");
+      if (!text) return;
+      cardEl.setAttribute("aria-label", text + (hint ? " " + hint : ""));
+    }, 0);
+  }
+
+  /* ---------- typed answers ----------
+     A child typing "There" or "there " or "they’re" means the same word. Every
+     typed-answer game normalises through here so the acceptance rule is one
+     rule, not five near-misses: case, outer and repeated spaces, curly
+     apostrophes and typographic dashes are all folded to the ASCII form the
+     content packs use. */
+  var APOSTROPHES = /[\u2018\u2019\u02BC\u2032\u00B4`]/g;
+  var DASHES = /[\u2010\u2011\u2012\u2013\u2014\u2015\u2212]/g;
+  /** @param {string|null|undefined} s @returns {string} */
+  function normaliseWord(s) {
+    return String(s == null ? "" : s)
+      .replace(APOSTROPHES, "'")
+      .replace(DASHES, "-")
+      .replace(/\s+/g, " ")
+      .trim()
+      .toLowerCase();
+  }
+  /** True when a typed answer means the expected word. @param {string} typed
+      @param {string} expected @returns {boolean} */
+  function sameWord(typed, expected) {
+    return normaliseWord(typed) === normaliseWord(expected);
+  }
+
+  /* ---------- the two shared pieces of a typed-answer round ----------
+     Five word-study games need the same field, the same Check button, the same
+     Enter-to-submit and the same "wrong, try again" state. They are built here
+     rather than five times over, so the acceptance rule and the keyboard
+     behaviour cannot drift apart between games. */
+
+  /** Build a typed-answer row. opts: { label, placeholder, button, onSubmit }
+      @param {any} opts @returns {any} */
+  function typedAnswer(opts) {
+    opts = opts || {};
+    var row = /** @type {HTMLElement} */ (el("div", { "class": "pop-typed" }));
+    var input = /** @type {HTMLInputElement} */ (el("input", {
+      "class": "pop-typed-input",
+      id: "popTypedInput",
+      type: "text",
+      autocomplete: "off",
+      autocapitalize: "off",
+      autocorrect: "off",
+      spellcheck: "false",
+      enterkeyhint: "done",
+      "aria-label": opts.label || "Type your answer, then press Enter",
+      placeholder: opts.placeholder || "type it",
+    }));
+    var check = /** @type {HTMLButtonElement} */ (el("button", {
+      "class": "pop-typed-check",
+      type: "button",
+      id: "popTypedCheck",
+      text: opts.button || "Check",
+      "aria-label": opts.buttonLabel || "Check my answer",
+    }));
+    row.appendChild(input);
+    row.appendChild(check);
+    function submit() {
+      if (!input.value.trim()) return;
+      if (opts.onSubmit) opts.onSubmit(input.value);
+    }
+    // Enter is the submit key. stopPropagation keeps the page's own key map
+    // from also acting on it (the field owns Enter while it has focus).
+    input.addEventListener("keydown", function (e) {
+      if (/** @type {KeyboardEvent} */ (e).key === "Enter") {
         e.preventDefault();
-        if (say) say();
+        e.stopPropagation();
+        submit();
       }
     });
+    check.addEventListener("click", submit);
+    return {
+      row: row,
+      input: input,
+      /** @returns {string} */
+      value: function () {
+        return input.value;
+      },
+      /** @param {string} v */
+      set: function (v) {
+        input.value = v;
+      },
+      clear: function () {
+        input.value = "";
+        input.classList.remove("pop-typed-good", "pop-typed-bad");
+        input.removeAttribute("aria-invalid");
+        input.disabled = false;
+      },
+      /** @param {boolean} ok @param {boolean} [lock] disable further edits */
+      mark: function (ok, lock) {
+        input.classList.remove("pop-typed-good", "pop-typed-bad");
+        input.classList.add(ok ? "pop-typed-good" : "pop-typed-bad");
+        if (ok) input.removeAttribute("aria-invalid");
+        else input.setAttribute("aria-invalid", "true");
+        if (lock) input.disabled = true;
+      },
+      focus: function () {
+        setTimeout(function () {
+          input.focus();
+          input.select();
+        }, 30);
+      },
+    };
+  }
+
+  /** A "type instead" toggle for a game's .controls row, remembered per game so
+      a child who prefers the keyboard does not have to ask twice.
+      opts: { key, typingLabel, choosingLabel, onChange }
+      @param {any} opts @returns {any} */
+  function modeToggle(opts) {
+    opts = opts || {};
+    var storeKey = "pop-mode-" + String(opts.key || "game");
+    var typing = lsGet(storeKey) === "type";
+    var btn = /** @type {HTMLButtonElement} */ (el("button", {
+      "class": "ctrl",
+      id: "modeBtn",
+      "aria-pressed": "false",
+      text: "⌨ Type it",
+    }));
+    function paint() {
+      var choose = opts.choosingLabel || "🎯 Choose";
+      var type = opts.typingLabel || "⌨ Type it";
+      btn.innerHTML = typing ? choose : type;
+      btn.setAttribute("aria-pressed", String(typing));
+      // the label repeats the visible words (WCAG 2.5.3: a voice-control user
+      // says what they can see) and then says what pressing it will switch to
+      var words = (typing ? choose : type).replace(/[^\w\s]/g, "").trim();
+      btn.setAttribute(
+        "aria-label",
+        words + (typing ? ", switch to answering by choosing" : ", switch to typing answers"),
+      );
+    }
+    btn.addEventListener("click", function () {
+      typing = !typing;
+      lsSet(storeKey, typing ? "type" : "choose");
+      paint();
+      announce(typing ? "Typing mode." : "Choosing mode.");
+      if (opts.onChange) opts.onChange(typing);
+    });
+    var controls = document.querySelector(".controls");
+    if (controls) controls.appendChild(btn);
+    else if (document.body) document.body.appendChild(btn);
+    paint();
+    return {
+      /** @returns {boolean} */
+      typing: function () {
+        return typing;
+      },
+      button: btn,
+    };
   }
 
   /* ---------- PWA wiring (manifest + icons + service worker) ---------- */
@@ -1068,6 +1431,8 @@
     shuffle: shuffle,
     COLORS: COLORS,
     color: color,
+    /** the same palette, dark enough for white text on it */
+    shade: shade,
     speak: speak,
     sound: sound,
     speakSeq: speakSeq,
@@ -1118,6 +1483,28 @@
       per: PER_STICKER,
     },
     sparkle: sparkle,
-    onArrows: onArrows,
+    /** opt a game's keys in: { prev, next, confirm, back, pick } */
+    keys: keys,
+    /** say something to a screen reader (aria-live=polite) */
+    announce: announce,
+    /** correct/incorrect feedback for a screen reader, with the score */
+    feedback: feedback,
+    /** write the visible score so it also reads as "Score 4" */
+    setScore: setScore,
+    reducedMotion: reducedMotion,
+    decorative: decorative,
+    /** say a card's aria-label whenever it changes (card games navigate blind) */
+    followCard: followCard,
+    /** name a card from its own visible words (WCAG 2.5.3 label in name) */
+    nameCard: nameCard,
+    /** Escape's default target: back to the hub */
+    exitToHub: exitToHub,
+    /** fold case/space/curly punctuation so a typed answer can be compared */
+    normaliseWord: normaliseWord,
+    sameWord: sameWord,
+    /** the shared typed-answer row (input + Check, Enter submits) */
+    typedAnswer: typedAnswer,
+    /** the shared "type instead" toggle for a game's controls row */
+    modeToggle: modeToggle,
   };
 })(window);

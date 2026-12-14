@@ -2,7 +2,7 @@
 <html lang="en-AU">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Alphabet Pop · Pop Learning</title>
 <link rel="stylesheet" href="../shared/pop.css" />
 <style>
@@ -49,7 +49,7 @@
 
     <div class="nav">
       <button class="arrow" id="prevBtn" aria-label="Previous letter">←</button>
-      <button class="say" id="sayBtn" aria-label="Say the letter">🔊 Say it</button>
+      <button class="say" id="sayBtn" aria-label="Say it, the letter">🔊 Say it</button>
       <button class="arrow" id="nextBtn" aria-label="Next letter">→</button>
     </div>
   </main>
@@ -57,7 +57,7 @@
   <footer class="bottom">
     <div class="counter" id="counter">1 / 26</div>
     <div class="progress"><i id="bar"></i></div>
-    <div class="rail" id="rail" aria-label="Jump to a letter"></div>
+    <div class="rail" id="rail" aria-label="Jump to a letter" role="group"></div>
   </footer>
 
 <script src="../shared/profile-core.js"></script>
@@ -93,13 +93,15 @@
     gLow.textContent = L[0].toLowerCase();
     emoji.textContent = L[2];
     word.textContent = L[1];
+    // the card is the game: its own label carries the letter and the word
+    Pop.nameCard(card, "Press Enter to hear it.");
     glyphs.className = "glyphs" + (caseMode===1 ? " single" : caseMode===2 ? " lower-only" : "");
     counter.textContent = (pos+1) + " / " + LETTERS.length;
     bar.style.width = ((pos+1)/LETTERS.length*100) + "%";
     railBtns.forEach(function(b,i){
       var on = (i === order[pos]);
       b.classList.toggle("active", on);
-      b.style.background = on ? col[0] : "#fff";
+      b.style.background = on ? Pop.shade(col[0], 0.46) : "#fff";
     });
     if(animate){ card.classList.remove("pop"); void card.offsetWidth; card.classList.add("pop"); }
   }
@@ -144,8 +146,16 @@
     this.innerHTML = on ? "🔊 Sound" : "🔇 Sound";
   });
 
-  Pop.onArrows(function(){go(-1);}, function(){go(1);}, function(){ Pop.sparkle(card); sayCurrent(); });
+  Pop.keys({
+    prev: function(){ go(-1); },
+    next: function(){ go(1); },
+    confirm: function(){ Pop.sparkle(card); sayCurrent(); },
+    back: Pop.exitToHub
+  });
   render(false);
+
+  // a card game navigates without moving focus: say each new card
+  Pop.followCard(card);
 })();
 </script>
 </body>

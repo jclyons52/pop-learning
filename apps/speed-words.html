@@ -2,7 +2,7 @@
 <html lang="en-AU">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Speed Words · Pop Learning</title>
 <link rel="stylesheet" href="../shared/pop.css" />
 <style>
@@ -66,7 +66,7 @@
   </header>
 
   <main class="stage">
-    <button class="card" id="card" aria-label="Speed words game">
+    <button class="card" id="card" aria-label="Start the sixty second word sprint">
       <span class="startbtn" id="startBtn">▶ Start</span>
     </button>
 
@@ -117,6 +117,8 @@
     var w = queue[qi++];
     setCardColor(qi);
     card.innerHTML = '<span class="bigword">' + w + '</span>';
+    // the card is the question: name it, so a screen reader hears the word
+    Pop.nameCard(card, "Press Enter when you have read it.");
     card.classList.remove("pop"); void card.offsetWidth; card.classList.add("pop");
   }
 
@@ -139,6 +141,7 @@
     actions.style.visibility = "visible";
     gotBtn.disabled = skipBtn.disabled = false;
     hint.textContent = "👆 read the word, then tap got it or skip!";
+    Pop.announce("Sprint started. Sixty seconds. Press Enter when you have read a word, right arrow to skip.");
     showWord();
     if(ticker){ clearInterval(ticker); }
     ticker = setInterval(tick, 1000);
@@ -148,6 +151,7 @@
     if(!running) return;
     count++; countEl.textContent = "⭐ " + count;
     Pop.progress.record("speed", queue[qi-1], true);
+    Pop.feedback(true, queue[qi-1], count);
     Pop.sparkle(card);
     showWord();
   }
@@ -172,8 +176,12 @@
       '<div class="sub">tap to play again</div></div>';
     card.classList.remove("pop"); void card.offsetWidth; card.classList.add("pop");
     hint.textContent = "🎉 great reading!";
-    Pop.speak(count===0 ? "Good try! Let's play again." :
-      "Wow! You read " + count + (count===1 ? " word!" : " words!"));
+    var said = count === 0
+      ? "Good try! Let's play again."
+      : "Wow! You read " + count + (count===1 ? " word!" : " words!");
+    Pop.speak(said);
+    Pop.announce(said);
+    card.setAttribute("aria-label", "Sprint over. You read " + count + (count===1 ? " word" : " words") + ". Press Enter to play again.");
   }
 
   function showStart(){
@@ -188,6 +196,19 @@
 
   gotBtn.addEventListener("click", function(e){ e.stopPropagation(); got(); });
   skipBtn.addEventListener("click", function(e){ e.stopPropagation(); skip(); });
+
+  /* One key map (shared/pop.js dispatches it):
+       Enter   start the sprint, then mark each word as read
+       right   skip a word
+       Escape  back to the hub */
+  Pop.keys({
+    confirm: function(){ if(running) got(); else start(); },
+    next: function(){ if(running) skip(); else start(); },
+    back: Pop.exitToHub
+  });
+
+  // say each new word as it appears: the card changes without moving focus
+  Pop.followCard(card);
 
   var soundBtn = $("soundBtn");
   soundBtn.setAttribute("aria-pressed", String(Pop.getSound()));

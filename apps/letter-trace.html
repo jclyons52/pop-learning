@@ -2,7 +2,7 @@
 <html lang="en-AU">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Letter Trace · Pop Learning</title>
 <link rel="stylesheet" href="../shared/pop.css" />
 <style>
@@ -37,7 +37,7 @@
   </header>
 
   <main class="stage">
-    <div class="card" id="card" aria-label="Tracing area">
+    <div class="card" id="card" aria-label="Tracing area" role="group">
       <canvas id="pad"></canvas>
     </div>
 
@@ -169,6 +169,7 @@
     card.style.setProperty("--c-dark", col[1]);
     emoji.textContent = L[2];
     word.textContent = L[1];
+    Pop.nameCard(card, "Draw the letter here.");
     counter.textContent = (pos+1) + " / " + LETTERS.length;
     bar.style.width = ((pos+1)/LETTERS.length*100) + "%";
     sizeCanvas();
@@ -184,6 +185,7 @@
   function done(){
     Pop.sparkle(card);
     Pop.progress.record("trace", current()[0], true);
+    Pop.feedback(true, "Letter " + current()[0] + " traced");
     var praise = ["Beautiful tracing!","Well done!","Great job!","You did it!"];
     Pop.speak(praise[Math.floor(Math.random()*praise.length)]);
     setTimeout(function(){ go(1); }, 900);
@@ -211,10 +213,18 @@
   });
 
   window.addEventListener("resize", function(){ sizeCanvas(); });
-  Pop.onArrows(function(){ go(-1); }, function(){ go(1); }, sayLetter);
+  Pop.keys({
+    prev: function(){ go(-1); },
+    next: function(){ go(1); },
+    confirm: sayLetter,
+    back: Pop.exitToHub
+  });
 
   render(false);
   sayLetter();
+
+  // a card game navigates without moving focus: say each new card
+  Pop.followCard(card);
 })();
 </script>
 </body>

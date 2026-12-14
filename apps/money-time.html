@@ -2,7 +2,7 @@
 <html lang="en-AU">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Money &amp; Time · Pop Learning</title>
 <link rel="stylesheet" href="../shared/pop.css" />
 <style>
@@ -155,7 +155,7 @@
     optionsEl.innerHTML = "";
     q.options.forEach(function(opt, i){
       var b = Pop.el("button", { "class":"option", type:"button", "aria-label":"Answer " + (i + 1) + ": " + opt });
-      b.appendChild(Pop.el("span", { "class":"key", text:String(i + 1) }));
+      b.appendChild(Pop.el("span", { "class":"key", "aria-hidden":"true", text:String(i + 1) }));
       b.appendChild(Pop.el("span", { text:opt }));
       b.addEventListener("click", function(){ choose(i, b); });
       optionsEl.appendChild(b);
@@ -179,7 +179,8 @@
       Array.prototype.forEach.call(optionsEl.children, function(n){ if(n !== btn) n.classList.add("dim"); });
       score++;
       roundRight++;
-      scoreEl.textContent = "⭐ " + score;
+      Pop.feedback(true, "");
+      Pop.setScore(score);
       if(roundRight >= ROUND){
         Pop.sparkle(card);
         Pop.speak("Ten in a row. Here comes another round.");
@@ -198,6 +199,7 @@
     explainEl.classList.remove("hidden");
     hint.textContent = "Read the working, then try again.";
     Pop.speak(sayText(q.explain[0]));
+    Pop.feedback(false, sayText(q.explain[0]));
   }
 
   function updateHud(){
@@ -205,17 +207,18 @@
     bar.style.width = Math.round(roundRight / ROUND * 100) + "%";
   }
 
-  document.addEventListener("keydown", function(e){
-    if(/^[1-4]$/.test(e.key)){
-      var btn = optionsEl.children[Number(e.key) - 1];
-      if(btn){ e.preventDefault(); btn.click(); }
-      return;
-    }
-    if(e.key === "Enter" || e.key === " "){
-      if(document.activeElement && document.activeElement.tagName === "BUTTON") return;
-      e.preventDefault();
-      if(q) Pop.speak(sayText(q.prompt));
-    }
+  /* One key map for the whole page (shared/pop.js dispatches it):
+       1-9     pick an answer
+       Enter   hear the question again
+       Escape  back to the hub */
+  Pop.keys({
+    next: newQuestion,
+    confirm: function(){ if(q) Pop.speak(sayText(q.prompt)); },
+    pick: function(i){
+      var btn = optionsEl.children[i];
+      if(btn) btn.click();
+    },
+    back: Pop.exitToHub
   });
 
   var soundBtn = $("soundBtn");

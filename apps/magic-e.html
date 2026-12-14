@@ -2,7 +2,7 @@
 <html lang="en-AU">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Magic e · Pop Learning</title>
 <link rel="stylesheet" href="../shared/pop.css" />
 <style>
@@ -87,7 +87,7 @@
   <footer class="bottom">
     <div class="counter" id="counter">1 / 10</div>
     <div class="progress"><i id="bar"></i></div>
-    <div class="rail" id="rail" aria-label="Jump to a word"></div>
+    <div class="rail" id="rail" aria-label="Jump to a word" role="group"></div>
   </footer>
 
 <script src="../shared/profile-core.js"></script>
@@ -119,6 +119,7 @@
 
   function render(animate){
     var w = current(), letters = w[0].split(""), col = Pop.color(order[pos]);
+    Pop.nameCard(card, "Press Enter to add the magic e.");
     card.style.setProperty("--c", col[0]);
     card.style.setProperty("--c-dark", col[1]);
 
@@ -150,7 +151,7 @@
     railBtns.forEach(function(b,i){
       var on = (i === order[pos]);
       b.classList.toggle("active", on);
-      b.style.background = on ? col[0] : "#fff";
+      b.style.background = on ? Pop.shade(col[0], 0.46) : "#fff";
     });
     if(animate){ card.classList.remove("pop"); void card.offsetWidth; card.classList.add("pop"); }
   }
@@ -210,8 +211,22 @@
     this.innerHTML = on ? "🔊 Sound" : "🔇 Sound";
   });
 
-  Pop.onArrows(function(){go(-1);}, function(){go(1);}, addE);
+  /* One key map: ← → move, Enter adds the magic e, 1-9 pick a letter tile,
+     Escape leaves the game. */
+  Pop.keys({
+    prev: function(){ go(-1); },
+    next: function(){ go(1); },
+    confirm: addE,
+    pick: function(i){
+      var tile = tilesEl.children[i];
+      if(tile) tile.click();
+    },
+    back: Pop.exitToHub
+  });
   render(false);
+
+  // a card game navigates without moving focus: say each new card
+  Pop.followCard(card);
 })();
 </script>
 </body>

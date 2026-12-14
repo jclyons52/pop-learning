@@ -2,7 +2,7 @@
 <html lang="en-AU">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Sentence Pop · Pop Learning</title>
 <link rel="stylesheet" href="../shared/pop.css" />
 <style>
@@ -48,7 +48,7 @@
 
     <div class="nav">
       <button class="arrow" id="prevBtn" aria-label="Previous sentence">←</button>
-      <button class="say" id="readBtn" aria-label="Read the sentence">📖 Read it</button>
+      <button class="say" id="readBtn" aria-label="Read it, the sentence">📖 Read it</button>
       <button class="arrow" id="nextBtn" aria-label="Next sentence">→</button>
     </div>
   </main>
@@ -56,7 +56,7 @@
   <footer class="bottom">
     <div class="counter" id="counter">1 / 10</div>
     <div class="progress"><i id="bar"></i></div>
-    <div class="rail" id="rail" aria-label="Jump to a sentence"></div>
+    <div class="rail" id="rail" aria-label="Jump to a sentence" role="group"></div>
   </footer>
 
 <script src="../shared/profile-core.js"></script>
@@ -108,11 +108,12 @@
     });
 
     counter.textContent = (pos+1) + " / " + SENTENCES.length;
+    Pop.nameCard(card, "Press Enter to read it.");
     bar.style.width = ((pos+1)/SENTENCES.length*100) + "%";
     railBtns.forEach(function(b,i){
       var on = (i === order[pos]);
       b.classList.toggle("active", on);
-      b.style.background = on ? col[0] : "#fff";
+      b.style.background = on ? Pop.shade(col[0], 0.46) : "#fff";
     });
     if(animate){ card.classList.remove("pop"); void card.offsetWidth; card.classList.add("pop"); }
   }
@@ -171,8 +172,16 @@
     this.innerHTML = on ? "🔊 Sound" : "🔇 Sound";
   });
 
-  Pop.onArrows(function(){go(-1);}, function(){go(1);}, read);
+  Pop.keys({
+    prev: function(){ go(-1); },
+    next: function(){ go(1); },
+    confirm: read,
+    back: Pop.exitToHub
+  });
   render(false);
+
+  // a card game navigates without moving focus: say each new card
+  Pop.followCard(card);
 })();
 </script>
 </body>

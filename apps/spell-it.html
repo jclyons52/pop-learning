@@ -2,7 +2,7 @@
 <html lang="en-AU">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Spell It · Pop Learning</title>
 <link rel="stylesheet" href="../shared/pop.css" />
 <style>
@@ -50,7 +50,6 @@
     transition:transform .1s ease, box-shadow .1s ease, opacity .15s ease;
   }
   .banktile:active{ transform:translateY(5px); box-shadow:0 1px 0 rgba(0,0,0,.16); }
-  .banktile:focus-visible{ outline:3px solid #4DABF7; outline-offset:2px; }
   .banktile.used{ opacity:.28; pointer-events:none; }
 
   .tools{ display:flex; gap:clamp(10px,4vw,18px); align-items:center; }
@@ -63,7 +62,6 @@
     transition:transform .08s ease, box-shadow .08s ease;
   }
   .tool:active{ transform:translateY(5px); box-shadow:0 0 0 var(--shadow); }
-  .tool:focus-visible{ outline:3px solid #4DABF7; outline-offset:2px; }
 
   .scorebar{ display:flex; align-items:center; gap:16px; font-weight:600; }
   .score{ font-size:1rem; color:var(--ink); }
@@ -85,15 +83,22 @@
   </header>
 
   <main class="stage">
-    <button class="card" id="card" aria-label="Hear the word again">
-      <span class="prompt-emoji" id="promptEmoji">🐱</span>
-      <span class="prompt-say">🔊 Hear it</span>
+    <button class="card" id="card">
+      <span class="prompt-emoji" id="promptEmoji" aria-hidden="true">🐱</span>
+      <span class="prompt-say"><span aria-hidden="true">🔊</span> Hear it</span>
     </button>
-    <div class="slots" id="slots" aria-label="Letter slots"></div>
-    <div class="bank" id="bank" aria-label="Letter bank"></div>
+
+    <div id="tileMode">
+      <div class="slots" id="slots" role="group" aria-label="Letters placed so far"></div>
+      <div class="bank" id="bank" role="group" aria-label="Letter bank. Press 1 to 9 to pick a letter."></div>
+    </div>
+
+    <!-- the typed answer row is built by shared/pop.js (Pop.typedAnswer) -->
+    <div id="typeMode" hidden></div>
+
     <div class="tools">
       <button class="tool" id="clearBtn" aria-label="Clear the letters">⌫ Clear</button>
-      <button class="tool" id="hearBtn" aria-label="Hear the word">🔊 Hear it</button>
+      <button class="tool" id="hearBtn" aria-label="Hear it, the word">🔊 Hear it</button>
     </div>
 
     <div class="nav">
@@ -126,7 +131,10 @@
   var filled = [];   // letters placed so far
 
   var card=$("card"), promptEmoji=$("promptEmoji"), slotsEl=$("slots"),
-      bankEl=$("bank"), scoreEl=$("score"), counter=$("counter"), bar=$("bar");
+      bankEl=$("bank"), counter=$("counter"), bar=$("bar"),
+      tileMode=$("tileMode"), typeMode=$("typeMode");
+
+  var mode = "tiles";
 
   function current(){ return WORDS[ order[pos] ]; }
 
@@ -139,6 +147,34 @@
     return Pop.shuffle(pool.concat(extras));
   }
 
+  /* typing: the field is the game, Enter (or Check) submits */
+  var typed = Pop.typedAnswer({
+    label: "Type the word you heard, then press Enter",
+    placeholder: "type the word",
+    buttonLabel: "Check my spelling",
+    onSubmit: function(value){ check(value); }
+  });
+  typeMode.appendChild(typed.row);
+
+  /* tiles stay available: this is the same toggle spell-it always had, moved
+     into shared/pop.js so every word-study game remembers the same choice */
+  function paintMode(){
+    var typing = mode === "type";
+    tileMode.hidden = typing;
+    typeMode.hidden = !typing;
+  }
+  var toggle = Pop.modeToggle({
+    key: "spell-it",
+    typingLabel: "⌨ Type it",
+    choosingLabel: "🧩 Tiles",
+    onChange: function(typing){
+      mode = typing ? "type" : "tiles";
+      paintMode();
+      newRound(false);
+    }
+  });
+  mode = toggle.typing() ? "type" : "tiles";
+
   function newRound(animate){
     locked = false;
     filled = [];
@@ -150,6 +186,7 @@
     // empty slots, one per letter
     slotsEl.className = "slots";
     slotsEl.innerHTML = "";
+    slotsEl.setAttribute("aria-label", letters.length + " letters to spell");
     letters.forEach(function(){
       slotsEl.appendChild(Pop.el("div", { "class":"slot" }));
     });
@@ -162,10 +199,18 @@
       bankEl.appendChild(b);
     });
 
+    typed.clear();
+
     counter.textContent = (pos+1) + " / " + WORDS.length;
     bar.style.width = ((pos+1)/WORDS.length*100) + "%";
-    if(animate){ card.classList.remove("pop"); void card.offsetWidth; card.classList.add("pop"); }
+    if(animate && !Pop.reducedMotion()){ card.classList.remove("pop"); void card.offsetWidth; card.classList.add("pop"); }
     setTimeout(speakWord, 280);
+    if(mode === "type"){
+      // say which round it is, then put the cursor in the field, so a screen
+      // reader starts in the right place
+      Pop.announce("Word " + (pos+1) + " of " + WORDS.length + ". Type it, then press Enter.");
+      typed.focus();
+    }
   }
 
   function place(btn, ch){
@@ -178,27 +223,45 @@
     filled.push(ch);
     btn.classList.add("used");
     Pop.speak(SOUNDS[ch] || ch);
-    if(filled.length === slots.length) check();
+    if(filled.length === slots.length) check(filled.join(""));
   }
 
-  function check(){
-    var w = current(), spelled = filled.join("");
-    var correct = (spelled === w[0]);
+  /* one place decides right and wrong, whether the letters came from tiles or
+     the keyboard */
+  function check(spelled){
+    if(locked) return;
+    var w = current(), correct = Pop.sameWord(spelled, w[0]);
     Pop.progress.record("spell", w[0], correct);
-    var slots = Array.prototype.slice.call(slotsEl.children);
+
     if(correct){
       locked = true;
-      slots.forEach(function(s){ s.classList.add("good"); });
+      if(mode === "type"){
+        typed.mark(true, true);
+      } else {
+        Array.prototype.slice.call(slotsEl.children).forEach(function(s){ s.classList.add("good"); });
+      }
       Pop.sparkle(card);
-      score++; scoreEl.textContent = "⭐ " + score;
+      score++; Pop.setScore(score);
       Pop.speak("Yes! " + w[0] + "!");
+      Pop.feedback(true, w[0], score);
       setTimeout(function(){ go(1); }, 1100);
-    } else {
-      locked = true;
-      slotsEl.classList.add("bad");
-      Pop.speak("Try again.");
-      setTimeout(function(){ slotsEl.classList.remove("bad"); clear(); }, 700);
+      return;
     }
+
+    locked = true;
+    Pop.speak("Try again.");
+    Pop.feedback(false, "Try again.");
+    if(mode === "type"){
+      typed.mark(false);
+      setTimeout(function(){
+        locked = false;
+        typed.clear();
+        typed.focus();
+      }, 700);
+      return;
+    }
+    slotsEl.classList.add("bad");
+    setTimeout(function(){ slotsEl.classList.remove("bad"); clear(); }, 700);
   }
 
   function clear(){
@@ -210,6 +273,7 @@
     Array.prototype.slice.call(bankEl.children).forEach(function(b){
       b.classList.remove("used");
     });
+    typed.clear();
   }
 
   function go(dir){ pos = (pos + dir + WORDS.length) % WORDS.length; newRound(true); }
@@ -244,7 +308,27 @@
     this.innerHTML = on ? "🔊 Sound" : "🔇 Sound";
   });
 
-  Pop.onArrows(function(){go(-1);}, function(){go(1);}, speakWord);
+  /* One key map for the whole page (shared/pop.js dispatches it):
+       left / right   move between words
+       Enter          say the word again (in the field, Enter submits)
+       1-9            pick a letter from the bank
+       Escape         clear what is typed, or leave the game */
+  Pop.keys({
+    prev: function(){ go(-1); },
+    next: function(){ go(1); },
+    confirm: speakWord,
+    pick: function(i){
+      if(mode === "type"){ typed.input.focus(); return; }
+      var tile = bankEl.children[i];
+      if(tile && !tile.classList.contains("used")) tile.click();
+    },
+    back: function(){
+      if(mode === "type" && typed.value()){ clear(); return; }
+      Pop.exitToHub();
+    }
+  });
+
+  paintMode();
   newRound(false);
 })();
 </script>

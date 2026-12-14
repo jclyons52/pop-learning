@@ -2,7 +2,7 @@
 <html lang="en-AU">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Spelling Rules · Pop Learning</title>
 <link rel="stylesheet" href="../shared/pop.css" />
 <style>
@@ -75,6 +75,9 @@
 
     <div class="options" id="options" role="group" aria-label="Choose the correct spelling"></div>
 
+    <!-- the typed answer row is built by shared/pop.js (Pop.typedAnswer) -->
+    <div id="typeMode" hidden></div>
+
     <div class="echo hidden" id="echo" role="status" aria-live="polite"></div>
 
     <div class="nav">
@@ -118,7 +121,9 @@
   var opts = [];   // [{ text, wrong }] in the order drawn
 
   var card=$("card"), promptEl=$("prompt"), hintEl=$("hint"), optionsEl=$("options"),
-      echoEl=$("echo"), scoreEl=$("score"), counter=$("counter"), bar=$("bar");
+      echoEl=$("echo"), scoreEl=$("score"), counter=$("counter"), bar=$("bar"), typeModeEl=$("typeMode");
+
+  var mode = "choose";
 
   function current(){ return ITEMS[pos] || null; }
 
@@ -154,6 +159,12 @@
 
     counter.textContent = (pos + 1) + " / " + ITEMS.length;
     bar.style.width = ((pos + 1) / ITEMS.length * 100) + "%";
+    paintMode();
+    typed.clear();
+    if(mode === "type"){
+      Pop.announce("Word " + (pos + 1) + " of " + ITEMS.length + ". " + item.q + ". Type the whole word.");
+      typed.focus();
+    }
   }
 
   function choose(i, btn){
@@ -164,20 +175,7 @@
     // the first answer is the attempt that counts, as in Story Pop
     if(!recorded){ recorded = true; Pop.progress.record(GID, keyOf(item), right); }
 
-    if(right){
-      locked = true;
-      btn.classList.add("correct");
-      Array.prototype.forEach.call(optionsEl.children, function(n){ if(n !== btn) n.classList.add("dim"); });
-      Pop.sparkle(btn);
-      score++; scoreEl.textContent = "⭐ " + score;
-      echoEl.innerHTML = "";
-      echoEl.appendChild(Pop.el("b", { text:"Rule: " }));
-      echoEl.appendChild(document.createTextNode(item.why));
-      echoEl.classList.remove("hidden");
-      Pop.speak("Yes. " + item.right + ".");
-      setTimeout(function(){ go(1); }, 1500);
-      return;
-    }
+    if(right){ succeed(btn); return; }
 
     // wrong: the decoy says what slip it is, then the rule again
     btn.classList.add("wrong");
@@ -189,6 +187,44 @@
     echoEl.classList.remove("hidden");
     card.classList.remove("bad"); void card.offsetWidth; card.classList.add("bad");
     Pop.speak("Not quite. " + (o.wrong || "") + ". " + item.why);
+    Pop.feedback(false, (o.wrong || "") + ". " + item.why);
+  }
+
+  /** the round is won: same ending whether the word was tapped or typed */
+  function succeed(btn){
+    var item = current();
+    if(!item) return;
+    locked = true;
+    if(btn){
+      btn.classList.add("correct");
+      Array.prototype.forEach.call(optionsEl.children, function(n){ if(n !== btn) n.classList.add("dim"); });
+    }
+    Pop.sparkle(btn || card);
+    score++; Pop.setScore(score);
+    echoEl.innerHTML = "";
+    echoEl.appendChild(Pop.el("b", { text:"Rule: " }));
+    echoEl.appendChild(document.createTextNode(item.why));
+    echoEl.classList.remove("hidden");
+    Pop.speak("Yes. " + item.right + ".");
+    Pop.feedback(true, item.right, score);
+    setTimeout(function(){ go(1); }, 1500);
+  }
+
+  /** typed answer: the same acceptance rule as every other typed game */
+  function submitTyped(value){
+    if(locked) return;
+    var item = current();
+    if(!item) return;
+    var right = Pop.sameWord(value, item.right);
+    if(!recorded){ recorded = true; Pop.progress.record(GID, keyOf(item), right); }
+    if(right){ typed.mark(true, true); succeed(null); return; }
+    typed.mark(false);
+    Pop.speak("Not quite. Try again.");
+    Pop.feedback(false, "Try again.");
+    setTimeout(function(){
+      typed.clear();
+      typed.focus();
+    }, 700);
   }
 
   function go(dir){
@@ -203,14 +239,30 @@
     Pop.speak(item.q + ". " + (item.q === "Which spelling is correct?" ? "" : "Which spelling is correct?"));
   }
 
-  document.addEventListener("keydown", function(e){
-    if(e.key === "Backspace" || e.key === "Escape"){ e.preventDefault(); echoEl.classList.add("hidden"); return; }
-    if(/^[1-9]$/.test(e.key)){
-      var i = Number(e.key) - 1;
-      var btn = optionsEl.children[i];
-      if(btn){ e.preventDefault(); choose(i, btn); }
+  /* typing: the shared field and the shared acceptance rule */
+  var typed = Pop.typedAnswer({
+    label: "Type the whole word, then press Enter",
+    placeholder: "type the word",
+    buttonLabel: "Check my spelling",
+    onSubmit: submitTyped
+  });
+  typeModeEl.appendChild(typed.row);
+
+  function paintMode(){
+    optionsEl.hidden = (mode === "type");
+    typeModeEl.hidden = (mode !== "type");
+  }
+  var toggle = Pop.modeToggle({
+    key: "spelling-rules",
+    typingLabel: "⌨ Type it",
+    choosingLabel: "🎯 Choose",
+    onChange: function(typing){
+      mode = typing ? "type" : "choose";
+      paintMode();
+      newRound();
     }
   });
+  mode = toggle.typing() ? "type" : "choose";
 
   $("prevBtn").addEventListener("click", function(){ go(-1); });
   $("nextBtn").addEventListener("click", function(){ go(1); });
@@ -224,7 +276,22 @@
     this.innerHTML = on ? "🔊 Sound" : "🔇 Sound";
   });
 
-  Pop.onArrows(function(){ go(-1); }, function(){ go(1); }, hearIt);
+  /* One key map: ← → move, 1-9 pick a spelling, Enter hears the word again,
+     Escape closes the rule or leaves the game. */
+  Pop.keys({
+    prev: function(){ go(-1); },
+    next: function(){ go(1); },
+    confirm: hearIt,
+    pick: function(i){
+      if(mode === "type"){ typed.input.focus(); return; }
+      var btn = optionsEl.children[i];
+      if(btn) choose(i, btn);
+    },
+    back: function(){
+      if(!echoEl.classList.contains("hidden")){ echoEl.classList.add("hidden"); return; }
+      Pop.exitToHub();
+    }
+  });
 
   function apply(data, triedFallback){
     var list = (data && data.spellRules) || [];

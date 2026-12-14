@@ -2,7 +2,7 @@
 <html lang="en-AU">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Quick Count · Pop Learning</title>
 <link rel="stylesheet" href="../shared/pop.css" />
 <style>
@@ -72,12 +72,12 @@
   </header>
 
   <main class="stage">
-    <button class="card" id="card" aria-label="Quick count card">
+    <button class="card" id="card">
       <div class="flash" id="flash"></div>
       <span class="qmark" id="qmark">?</span>
       <span class="again" id="again">👀 Show again</span>
     </button>
-    <div class="choices" id="choices" aria-label="Tap how many you saw"></div>
+    <div class="choices" id="choices" aria-label="Tap how many you saw" role="group"></div>
     <div class="tap-hint" id="hint">👆 how many did you see?</div>
   </main>
 
@@ -143,6 +143,7 @@
 
     hint.textContent = "👆 how many did you see?";
     counter.textContent = (pos+1) + " / " + ROUNDS;
+    Pop.nameCard(card, "Press Enter to see it again.");
     bar.style.width = ((pos+1)/ROUNDS*100) + "%";
     showFlash();
   }
@@ -156,13 +157,15 @@
       if(flashTimer){ clearTimeout(flashTimer); flashTimer = null; }
       btn.classList.add("correct");
       Pop.sparkle(card);
-      score++; scoreEl.textContent = "⭐ " + score;
+      score++; Pop.setScore(score);
       Pop.speak("Yes! " + WORDS[count-1] + "!");
+      Pop.feedback(true, WORDS[count-1], score);
       setTimeout(next, 1100);
     } else {
       btn.classList.add("wrong", "dim");
       hint.textContent = "Not quite — have another look!";
       Pop.speak("Try again.");
+      Pop.feedback(false, "Try again.");
       setTimeout(function(){ btn.classList.remove("wrong"); }, 420);
     }
   }
@@ -187,6 +190,21 @@
     var on = !Pop.getSound(); Pop.setSound(on);
     this.setAttribute("aria-pressed", String(on));
     this.innerHTML = on ? "🔊 Sound" : "🔇 Sound";
+  });
+
+  /* One key map for the whole page (shared/pop.js dispatches it):
+       1-9     pick an answer
+       Enter   hear the question again
+       right   move on to the next round (there is no previous round to return to)
+       Escape  back to the hub */
+  Pop.keys({
+    next: next,
+    confirm: speakPrompt,
+    pick: function(i){
+      var btn = choicesEl.children[i];
+      if(btn && !btn.disabled) btn.click();
+    },
+    back: Pop.exitToHub
   });
 
   newRound();

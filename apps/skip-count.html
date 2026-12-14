@@ -2,7 +2,7 @@
 <html lang="en-AU">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Skip Count · Pop Learning</title>
 <link rel="stylesheet" href="../shared/pop.css" />
 <style>
@@ -68,7 +68,7 @@
       </div>
     </div>
     <div class="controls">
-      <button class="ctrl" id="stepBtn" aria-label="Change counting step">2s</button>
+      <button class="ctrl" id="stepBtn" aria-label="2s, change the counting step">2s</button>
       <button class="ctrl" id="soundBtn" aria-pressed="true" aria-label="Toggle sound">🔊 Sound</button>
     </div>
   </header>
@@ -78,7 +78,7 @@
       <div class="seq" id="seq"></div>
       <span class="prompt-say">🔊 Say it again</span>
     </button>
-    <div class="choices" id="choices" aria-label="Tap the missing number"></div>
+    <div class="choices" id="choices" aria-label="Tap the missing number" role="group"></div>
     <div class="tap-hint" id="hint">👆 which number is missing?</div>
   </main>
 
@@ -154,6 +154,7 @@
 
     hint.textContent = "👆 which number is missing?";
     counter.textContent = (pos+1) + " / " + ROUNDS;
+    Pop.nameCard(card, "Press Enter to hear the pattern again.");
     bar.style.width = ((pos+1)/ROUNDS*100) + "%";
     setTimeout(speakPrompt, 250);
   }
@@ -170,13 +171,15 @@
       blankNode.className = "term";
       blankNode.textContent = String(missing);
       Pop.sparkle(card);
-      score++; scoreEl.textContent = "⭐ " + score;
+      score++; Pop.setScore(score);
+      Pop.feedback(true, "That completes the pattern", score);
       setTimeout(speakFull, 200);
       setTimeout(next, 1400);
     } else {
       btn.classList.add("wrong", "dim");
       hint.textContent = "Not quite — count up by " + step + "s!";
       Pop.speak("Try again.");
+      Pop.feedback(false, "Try again.");
       setTimeout(function(){ btn.classList.remove("wrong"); }, 420);
     }
   }
@@ -196,6 +199,7 @@
   $("stepBtn").addEventListener("click", function(){
     step = step === 2 ? 5 : step === 5 ? 10 : 2;
     this.textContent = step + "s";
+    this.setAttribute("aria-label", step + "s, change the counting step");
     newRound();
   });
 
@@ -206,6 +210,21 @@
     var on = !Pop.getSound(); Pop.setSound(on);
     this.setAttribute("aria-pressed", String(on));
     this.innerHTML = on ? "🔊 Sound" : "🔇 Sound";
+  });
+
+  /* One key map for the whole page (shared/pop.js dispatches it):
+       1-9     pick an answer
+       Enter   hear the question again
+       right   move on to the next round (there is no previous round to return to)
+       Escape  back to the hub */
+  Pop.keys({
+    next: next,
+    confirm: speakPrompt,
+    pick: function(i){
+      var btn = choicesEl.children[i];
+      if(btn && !btn.disabled) btn.click();
+    },
+    back: Pop.exitToHub
   });
 
   newRound();

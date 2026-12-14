@@ -2,7 +2,7 @@
 <html lang="en-AU">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Where Is It? · Pop Learning</title>
 <link rel="stylesheet" href="../shared/pop.css" />
 <style>
@@ -110,6 +110,7 @@
       // Correct!
       Pop.sparkle(btn);
       Pop.speak(targetItem[0] + "!");
+      Pop.feedback(true, targetItem[0]);
       streak++;
       Pop.progress.record("where-is-it", targetItem[0], true);
       
@@ -129,6 +130,7 @@
       // Wrong
       btn.classList.add("wrong");
       Pop.speak("No, that's a " + options[idx][0] + ". Try again!");
+      Pop.feedback(false, "That is a " + options[idx][0] + ". Try again.");
       Pop.progress.record("where-is-it", targetItem[0], false);
     }
   }
@@ -136,6 +138,18 @@
   optBtns[0].addEventListener("click", function(){ handleTap(0); });
   optBtns[1].addEventListener("click", function(){ handleTap(1); });
   $("repeatBtn").addEventListener("click", askQuestion);
+
+  /* One key map for the whole page (shared/pop.js dispatches it):
+       1 / 2   pick the left or right picture
+       Enter   hear the question again
+       Escape  back to the hub */
+  Pop.keys({
+    confirm: askQuestion,
+    pick: function(i){
+      if(i < optBtns.length) handleTap(i);
+    },
+    back: Pop.exitToHub
+  });
 
   var soundBtn = $("soundBtn");
   soundBtn.setAttribute("aria-pressed", String(Pop.getSound()));

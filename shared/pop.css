@@ -801,3 +801,142 @@ html[data-theme="crayon"] .pop-emoji {
     transform: none !important;
   }
 }
+
+/* ===========================================================
+   Accessibility: the one focus ring, the one hidden-but-readable class
+   =========================================================== */
+/* Screen-reader-only text: on the page for assistive tech, out of the way
+   visually. Used for the words behind "⭐ 4" and for the announcement region. */
+.pop-sr-only {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* The ring colour has to clear 3:1 against what sits behind it, so it comes
+   from the theme: ink on paper (crayon) and the studio accent on studio grey.
+   The light blue a few games picked for themselves (#4DABF7) is about 2:1 on
+   paper — visible on a white card, invisible on the page. */
+:root {
+  --ring: #2b2440;
+}
+html[data-theme="studio"] {
+  --ring: #1f4fa8;
+}
+/* html + :is() out-specifies the per-component focus rules in pop.css and the
+   #4DABF7 outlines some game pages set for themselves, so every control in the
+   suite gets the same ring without each page being edited. */
+html :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 3px solid var(--ring);
+  outline-offset: 3px;
+}
+/* the card is the biggest target on the page and its art changes colour, so it
+   gets a ring that clears both the art and the paper */
+html .card:focus-visible {
+  outline: 4px solid var(--ring);
+  outline-offset: 5px;
+}
+
+/* ---------- typed answers (shared/pop.js Pop.typedAnswer) ----------
+   The laptop way in for the Year 3-6 word-study games: a real text field, a
+   real Check button, and a state that reads as well as it looks. */
+.pop-typed {
+  display: flex;
+  gap: clamp(8px, 2.5vw, 12px);
+  align-items: center;
+  justify-content: center;
+  width: min(92vw, 460px);
+  margin: 0 auto;
+}
+.pop-typed-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: none;
+  background: #fff;
+  color: var(--ink);
+  font-family: var(--font);
+  font-weight: 700;
+  text-align: center;
+  font-size: clamp(1.4rem, 5.4vw, 2rem);
+  line-height: 1.2;
+  border-radius: 18px;
+  padding: clamp(10px, 3vw, 16px) 14px;
+  box-shadow: inset 0 0 0 3px #efe3ce;
+}
+.pop-typed-input::placeholder {
+  color: #6b6480;
+  font-weight: 600;
+  font-size: 0.75em;
+}
+.pop-typed-input.pop-typed-good {
+  background: #ebfbee;
+  box-shadow: inset 0 0 0 3px #2b8a3e;
+}
+.pop-typed-input.pop-typed-bad {
+  box-shadow: inset 0 0 0 3px #d23b3b;
+}
+.pop-typed-input:disabled {
+  opacity: 1; /* a locked correct answer must not fade out */
+}
+.pop-typed-check {
+  flex: 0 0 auto;
+  border: none;
+  cursor: pointer;
+  background: var(--pop);
+  color: #fff;
+  font-family: var(--font);
+  font-weight: 700;
+  font-size: clamp(0.95rem, 4vw, 1.15rem);
+  border-radius: 999px;
+  padding: 12px clamp(16px, 5vw, 24px);
+  box-shadow: 0 5px 0 rgba(0, 0, 0, 0.2);
+}
+.pop-typed-check:active {
+  transform: translateY(4px);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.2);
+}
+html[data-theme="studio"] .pop-typed-input {
+  box-shadow: inset 0 0 0 1px var(--line);
+  border-radius: 8px;
+  font-weight: 600;
+}
+html[data-theme="studio"] .pop-typed-input.pop-typed-good {
+  box-shadow: inset 0 0 0 2px #1c6b35;
+}
+html[data-theme="studio"] .pop-typed-input.pop-typed-bad {
+  box-shadow: inset 0 0 0 2px #a02c2c;
+}
+html[data-theme="studio"] .pop-typed-check {
+  background: var(--accent);
+  border-radius: 9px;
+  box-shadow: none;
+}
+
+/* ---------- answer states: one pair of colours for both looks ----------
+   Green means right and red means wrong, so they stay — but a light green with
+   white text on it is 2.75:1, and a wrong answer has to be as readable as a
+   right one. These two darken it to 6.55:1 and 7.26:1. This block is the last
+   word on the subject: it comes after the studio rules and out-specifies the
+   lighter colour each game page picks for itself. */
+html .choice.correct,
+html .option.correct,
+html .slot.good,
+html .mark.read,
+html .act.got,
+html .correct {
+  background: #1c6b35;
+  color: #ffffff;
+}
+html .choice.wrong,
+html .option.wrong,
+html .w.wrong {
+  background: #a02c2c;
+  color: #ffffff;
+}

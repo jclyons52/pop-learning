@@ -2,7 +2,7 @@
 <html lang="en-AU">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Sight Words · Pop Learning</title>
 <link rel="stylesheet" href="../shared/pop.css" />
 <style>
@@ -36,7 +36,7 @@
       </div>
     </div>
     <div class="controls">
-      <button class="ctrl" id="levelBtn" aria-label="Change word set">Set 1</button>
+      <button class="ctrl" id="levelBtn" aria-label="Set 1, change the word set">Set 1</button>
       <button class="ctrl" id="shuffleBtn" aria-pressed="false" aria-label="Shuffle order">🔀 Shuffle</button>
       <button class="ctrl" id="soundBtn" aria-pressed="true" aria-label="Toggle sound">🔊 Sound</button>
     </div>
@@ -51,7 +51,7 @@
 
     <div class="nav">
       <button class="arrow" id="prevBtn" aria-label="Previous word">←</button>
-      <button class="say" id="sayBtn" aria-label="Say the word">🔊 Say it</button>
+      <button class="say" id="sayBtn" aria-label="Say it, the word">🔊 Say it</button>
       <button class="arrow" id="nextBtn" aria-label="Next word">→</button>
     </div>
   </main>
@@ -59,7 +59,7 @@
   <footer class="bottom">
     <div class="counter" id="counter">1 / 20</div>
     <div class="progress"><i id="bar"></i></div>
-    <div class="rail" id="rail" aria-label="Jump to a word"></div>
+    <div class="rail" id="rail" aria-label="Jump to a word" role="group"></div>
   </footer>
 
 <script src="../shared/profile-core.js"></script>
@@ -111,16 +111,18 @@
     card.style.setProperty("--c", col[0]);
     card.style.setProperty("--c-dark", col[1]);
     bigword.textContent = w[0];
+    Pop.nameCard(card, "Press Enter to hear the word.");
     // bold the target word inside the sentence
     var re = new RegExp("\\b" + w[0].replace(/[.*+?^${}()|[\]\\]/g,"\\$&") + "\\b", "i");
     sentenceEl.innerHTML = "💬 " + w[1].replace(re, function(m){ return "<b>"+m+"</b>"; });
+    Pop.nameCard(sentenceEl, "Press Enter to hear it in a sentence.");
     counter.textContent = (pos+1) + " / " + words().length;
     bar.style.width = ((pos+1)/words().length*100) + "%";
     var railBtns = Array.prototype.slice.call(rail.children);
     railBtns.forEach(function(b,i){
       var on = (i === order[pos]);
       b.classList.toggle("active", on);
-      b.style.background = on ? col[0] : "#fff";
+      b.style.background = on ? Pop.shade(col[0], 0.46) : "#fff";
     });
     if(animate){ card.classList.remove("pop"); void card.offsetWidth; card.classList.add("pop"); }
   }
@@ -146,6 +148,7 @@
   $("levelBtn").addEventListener("click", function(){
     setIdx = (setIdx + 1) % SETS.length;
     this.textContent = "Set " + (setIdx+1);
+    this.setAttribute("aria-label", "Set " + (setIdx+1) + ", change the word set");
     loadSet(true); sayWord();
   });
 
@@ -164,8 +167,16 @@
     this.innerHTML = on ? "🔊 Sound" : "🔇 Sound";
   });
 
-  Pop.onArrows(function(){go(-1);}, function(){go(1);}, function(){ Pop.sparkle(card); sayWord(); });
+  Pop.keys({
+    prev: function(){ go(-1); },
+    next: function(){ go(1); },
+    confirm: function(){ Pop.sparkle(card); sayWord(); },
+    back: Pop.exitToHub
+  });
   loadSet(false);
+
+  // a card game navigates without moving focus: say each new card
+  Pop.followCard(card);
 })();
 </script>
 </body>

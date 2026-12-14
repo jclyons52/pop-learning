@@ -2,7 +2,7 @@
 <html lang="en-AU">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Sound Match · Pop Learning</title>
 <link rel="stylesheet" href="../shared/pop.css" />
 <style>
@@ -56,7 +56,7 @@
     </div>
     <div class="controls">
       <button class="ctrl" id="caseBtn" aria-label="Change letter case">a</button>
-      <button class="ctrl" id="hardBtn" aria-pressed="false" aria-label="More choices">3 choices</button>
+      <button class="ctrl" id="hardBtn" aria-pressed="false" aria-label="3 choices, more choices">3 choices</button>
       <button class="ctrl" id="soundBtn" aria-pressed="true" aria-label="Toggle sound">🔊 Sound</button>
     </div>
   </header>
@@ -66,7 +66,7 @@
       <span class="prompt-emoji" id="promptEmoji">🍎</span>
       <span class="prompt-say">🔊 Listen again</span>
     </button>
-    <div class="choices" id="choices" aria-label="Tap the matching letter"></div>
+    <div class="choices" id="choices" aria-label="Tap the matching letter" role="group"></div>
     <div class="tap-hint" id="hint">👆 which letter makes that sound?</div>
   </main>
 
@@ -127,6 +127,7 @@
 
     hint.textContent = "👆 which letter makes that sound?";
     counter.textContent = (pos+1) + " / " + LETTERS.length;
+    Pop.nameCard(card, "Press Enter to hear the letter again.");
     bar.style.width = ((pos+1)/LETTERS.length*100) + "%";
     setTimeout(speakPrompt, 250);
   }
@@ -140,13 +141,15 @@
       locked = true;
       btn.classList.add("correct");
       Pop.sparkle(card);
-      score++; scoreEl.textContent = "⭐ " + score;
+      score++; Pop.setScore(score);
       Pop.speak("Yes! " + L[0] + " for " + L[1] + "!");
+      Pop.feedback(true, L[0] + " for " + L[1], score);
       setTimeout(next, 1100);
     } else {
       btn.classList.add("wrong", "dim");
       hint.textContent = "Not quite — listen again and try!";
       Pop.speak("Try again.");
+      Pop.feedback(false, "Try again.");
       setTimeout(function(){ btn.classList.remove("wrong"); }, 420);
     }
   }
@@ -193,6 +196,21 @@
     var on = !Pop.getSound(); Pop.setSound(on);
     this.setAttribute("aria-pressed", String(on));
     this.innerHTML = on ? "🔊 Sound" : "🔇 Sound";
+  });
+
+  /* One key map for the whole page (shared/pop.js dispatches it):
+       1-9     pick an answer
+       Enter   hear the question again
+       right   move on to the next round (there is no previous round to return to)
+       Escape  back to the hub */
+  Pop.keys({
+    next: next,
+    confirm: speakPrompt,
+    pick: function(i){
+      var btn = choicesEl.children[i];
+      if(btn && !btn.disabled) btn.click();
+    },
+    back: Pop.exitToHub
   });
 
   newRound();

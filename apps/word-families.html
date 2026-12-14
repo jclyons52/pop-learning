@@ -2,7 +2,7 @@
 <html lang="en-AU">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Word Families · Pop Learning</title>
 <link rel="stylesheet" href="../shared/pop.css" />
 <style>
@@ -46,15 +46,15 @@
       </div>
     </div>
     <div class="controls">
-      <button class="ctrl" id="familyBtn" aria-label="Change word family">-at</button>
+      <button class="ctrl" id="familyBtn" aria-label="-at, change the word family">-at</button>
       <button class="ctrl" id="soundBtn" aria-pressed="true" aria-label="Toggle sound">🔊 Sound</button>
     </div>
   </header>
 
   <main class="stage">
-    <button class="card" id="card" aria-label="Word card. Tap to hear it.">
+    <div class="card" id="card" role="group" aria-label="Word card">
       <div class="tiles" id="tiles"></div>
-    </button>
+    </div>
     <div class="reveal" id="reveal">
       <span class="emoji" id="emoji">🐱</span>
       <span class="word" id="word">cat</span>
@@ -63,7 +63,7 @@
 
     <div class="nav">
       <button class="arrow" id="prevBtn" aria-label="Previous word">←</button>
-      <button class="say" id="sayBtn" aria-label="Say the word">🔊 Say it</button>
+      <button class="say" id="sayBtn" aria-label="Say it, the word">🔊 Say it</button>
       <button class="arrow" id="nextBtn" aria-label="Next word">→</button>
     </div>
   </main>
@@ -71,7 +71,7 @@
   <footer class="bottom">
     <div class="counter" id="counter">1 / 4</div>
     <div class="progress"><i id="bar"></i></div>
-    <div class="rail" id="rail" aria-label="Jump to a word"></div>
+    <div class="rail" id="rail" aria-label="Jump to a word" role="group"></div>
   </footer>
 
 <script src="../shared/profile-core.js"></script>
@@ -115,7 +115,7 @@
     tilesEl.innerHTML = "";
     var onset = Pop.el("button", { "class":"tile onset", text: w[0], "aria-label":"First sound" });
     onset.addEventListener("click", function(e){ e.stopPropagation(); flash(onset); Pop.sound(soundFor(w[0])); });
-    var rime = Pop.el("button", { "class":"tile rime", text: fam.rime, "aria-label":"Word ending" });
+    var rime = Pop.el("button", { "class":"tile rime", text: fam.rime, "aria-label": fam.rime + ", the word ending" });
     rime.addEventListener("click", function(e){ e.stopPropagation(); flash(rime); Pop.sound(fam.rime); });
     tilesEl.appendChild(onset); tilesEl.appendChild(rime);
 
@@ -129,7 +129,7 @@
     railBtns.forEach(function(b,i){
       var on = (i === pos);
       b.classList.toggle("active", on);
-      b.style.background = on ? col[0] : "#fff";
+      b.style.background = on ? Pop.shade(col[0], 0.46) : "#fff";
     });
     if(animate){ card.classList.remove("pop"); void card.offsetWidth; card.classList.add("pop"); }
   }
@@ -141,6 +141,7 @@
   function flash(t){ t.classList.add("lit"); setTimeout(function(){ t.classList.remove("lit"); }, 320); }
 
   function say(){
+    Pop.announce(current()[0]);
     var w = current();
     Pop.speak(w[1]);
     reveal.classList.add("show");
@@ -170,8 +171,16 @@
     this.innerHTML = on ? "🔊 Sound" : "🔇 Sound";
   });
 
-  Pop.onArrows(function(){go(-1);}, function(){go(1);}, function(){ Pop.sparkle(card); say(); });
+  Pop.keys({
+    prev: function(){ go(-1); },
+    next: function(){ go(1); },
+    confirm: function(){ Pop.sparkle(card); say(); },
+    back: Pop.exitToHub
+  });
   buildRail(); render(false);
+
+  // a card game navigates without moving focus: say each new card
+  Pop.followCard(card);
 })();
 </script>
 </body>

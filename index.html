@@ -35,8 +35,8 @@
   .tile:focus-visible{ outline:4px solid var(--ink); outline-offset:4px; }
   .tile .ico{ font-size:clamp(2.2rem,10vw,2.9rem); line-height:1; }
   .tile .name{ font-size:clamp(1.15rem,5vw,1.4rem); font-weight:700; }
-  .tile .desc{ font-size:.9rem; font-weight:500; opacity:.93; line-height:1.25; }
-  .tile .go{ margin-top:auto; font-weight:600; font-size:.85rem; opacity:.92; }
+  .tile .desc{ font-size:.9rem; font-weight:500; opacity:1; line-height:1.25; }
+  .tile .go{ margin-top:auto; font-weight:600; font-size:.85rem; opacity:1; }
 
   /* ---------- today's plan ---------- */
   .plan{
@@ -70,8 +70,8 @@
   .step .name{ font-size:1.05rem; font-weight:700; }
   .step .state{ flex:0 0 auto; font-size:1.3rem; }
   .step.next{ outline:3px solid #FFD43B; outline-offset:0; }
-  .step.done{ opacity:.62; }
-  .step.done .name{ text-decoration:line-through; }
+  .step.done{ opacity:1; }
+  .step.done .name{ text-decoration:line-through; color:var(--ink-soft); }
   .plan-foot{ display:flex; align-items:center; gap:12px; margin-top:13px; }
   .dots{ display:flex; gap:6px; }
   .dot{ width:11px; height:11px; border-radius:50%; background:#E4D8C2; }
@@ -619,8 +619,10 @@
       cat.items.forEach(function(a){
         var col = Pop.color(a.c);
         var t = Pop.el("a", { "class":"tile", href:a.href });
-        t.style.setProperty("--c", col[0]);
-        t.style.setProperty("--c-dark", col[1]);
+        // the tile carries two lines of 14px text on it, so its colour is the
+        // shaded one: white on the raw crayon colour is about 2:1
+        t.style.setProperty("--c", Pop.shade(col[0], 0.46));
+        t.style.setProperty("--c-dark", Pop.shade(col[1], 0.55));
         t.innerHTML =
           ((!studio && a.ico) ? '<span class="ico">'+a.ico+'</span>' : "") +
           '<span class="name">'+a.name+'</span>' +

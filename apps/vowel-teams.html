@@ -2,7 +2,7 @@
 <html lang="en-AU">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Vowel Teams · Pop Learning</title>
 <link rel="stylesheet" href="../shared/pop.css" />
 <style>
@@ -40,7 +40,7 @@
 
     <div class="nav">
       <button class="arrow" id="prevBtn" aria-label="Previous vowel team">←</button>
-      <button class="say" id="sayBtn" aria-label="Say the vowel team">🔊 Say it</button>
+      <button class="say" id="sayBtn" aria-label="Say it, the vowel team">🔊 Say it</button>
       <button class="arrow" id="nextBtn" aria-label="Next vowel team">→</button>
     </div>
   </main>
@@ -48,7 +48,7 @@
   <footer class="bottom">
     <div class="counter" id="counter">1 / 10</div>
     <div class="progress"><i id="bar"></i></div>
-    <div class="rail" id="rail" aria-label="Jump to a vowel team"></div>
+    <div class="rail" id="rail" aria-label="Jump to a vowel team" role="group"></div>
   </footer>
 
 <script src="../shared/profile-core.js"></script>
@@ -83,12 +83,13 @@
     glyph.textContent = T[0];
     emoji.textContent = T[2];
     word.textContent = T[1];
+    Pop.nameCard(card, "Press Enter to hear the vowel team.");
     counter.textContent = (pos+1) + " / " + ITEMS.length;
     bar.style.width = ((pos+1)/ITEMS.length*100) + "%";
     railBtns.forEach(function(b,i){
       var on = (i === order[pos]);
       b.classList.toggle("active", on);
-      b.style.background = on ? col[0] : "#fff";
+      b.style.background = on ? Pop.shade(col[0], 0.46) : "#fff";
     });
     if(animate){ card.classList.remove("pop"); void card.offsetWidth; card.classList.add("pop"); }
   }
@@ -127,8 +128,16 @@
     this.innerHTML = on ? "🔊 Sound" : "🔇 Sound";
   });
 
-  Pop.onArrows(function(){go(-1);}, function(){go(1);}, function(){ Pop.sparkle(card); sayCurrent(); });
+  Pop.keys({
+    prev: function(){ go(-1); },
+    next: function(){ go(1); },
+    confirm: function(){ Pop.sparkle(card); sayCurrent(); },
+    back: Pop.exitToHub
+  });
   render(false);
+
+  // a card game navigates without moving focus: say each new card
+  Pop.followCard(card);
 })();
 </script>
 </body>

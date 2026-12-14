@@ -2,7 +2,7 @@
 <html lang="en-AU">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Story Pop · Pop Learning</title>
 <link rel="stylesheet" href="../shared/pop.css" />
 <style>
@@ -161,17 +161,17 @@
 
     <!-- ============ short story (unchanged) ============ -->
     <div class="view" id="storyView">
-      <div class="card" id="card" aria-label="Story">
+      <div class="card" id="card" aria-label="Story" role="group">
         <div class="lines" id="lines"></div>
       </div>
 
       <div class="nav">
         <button class="arrow" id="prevBtn" aria-label="Previous story">←</button>
-        <button class="say" id="readBtn" aria-label="Read the whole story">📖 Read story</button>
+        <button class="say" id="readBtn" aria-label="Read story, the whole story">📖 Read story</button>
         <button class="arrow" id="nextBtn" aria-label="Next story">→</button>
       </div>
 
-      <button class="say" id="qBtn" aria-label="Show the question" style="background:#845EF7;color:#fff;box-shadow:0 6px 0 #6741D9;">❓ Question</button>
+      <button class="say" id="qBtn" aria-label="Show the question" style="background:#5b3fc4;color:#fff;box-shadow:0 6px 0 #6741D9;">❓ Question</button>
 
       <div class="qbox hidden" id="qbox">
         <div class="question" id="question"></div>
@@ -188,7 +188,7 @@
           <span class="tag" id="pGenre"></span>
           <h2 id="pTitle"></h2>
         </div>
-        <div class="passage" id="passage" tabindex="0" aria-label="Passage"></div>
+        <div class="passage" id="passage" tabindex="0" aria-label="Passage" role="group"></div>
         <p class="phint">Tap a word to hear it, or tap the sentence around it. Words with a dotted line have a meaning.</p>
       </div>
 
@@ -198,7 +198,7 @@
         <button class="arrow" id="pNext" aria-label="Next passage">→</button>
       </div>
 
-      <button class="say" id="pQBtn" aria-label="Show the questions" style="background:#845EF7;color:#fff;box-shadow:0 6px 0 #6741D9;">❓ Questions</button>
+      <button class="say" id="pQBtn" aria-label="Show the questions" style="background:#5b3fc4;color:#fff;box-shadow:0 6px 0 #6741D9;">❓ Questions</button>
 
       <div class="qbox hidden" id="pqbox">
         <div class="pmeta" id="pmeta"></div>
@@ -320,11 +320,13 @@
       Pop.sparkle(btn);
       Pop.progress.record("story", pos, true);
       Pop.speak("That's right!");
+      Pop.feedback(true, "");
       nextStoryBtn.classList.remove("hidden");
     } else {
       btn.classList.add("wrong", "dim");
       if(!triedWrong){ Pop.progress.record("story", pos, false); triedWrong = true; }
       Pop.speak("Try again.");
+      Pop.feedback(false, "Try again.");
       setTimeout(function(){ btn.classList.remove("wrong"); }, 420);
     }
   }
@@ -690,11 +692,22 @@
     this.innerHTML = on ? "🔊 Sound" : "🔇 Sound";
   });
 
-  Pop.onArrows(
-    function(){ if(MODE === "passage") pGo(-1); else go(-1); },
-    function(){ if(MODE === "passage") pGo(1); else go(1); },
-    function(){ if(MODE === "passage") readPassage(); else readStory(); }
-  );
+  /* One key map for the whole page (shared/pop.js dispatches it). The two
+     modes share the arrows and Enter; the number keys reach whichever set of
+     answer buttons is on screen. */
+  Pop.keys({
+    prev: function(){ if(MODE === "passage") pGo(-1); else go(-1); },
+    next: function(){ if(MODE === "passage") pGo(1); else go(1); },
+    confirm: function(){ if(MODE === "passage") readPassage(); else readStory(); },
+    pick: function(i){
+      // the answers live in a different box in passage mode
+      var box = MODE === "passage" ? $("poptions") : optionsEl;
+      if(!box) return;
+      var btn = box.children[i];
+      if(btn) btn.click();
+    },
+    back: Pop.exitToHub
+  });
 
   // nothing is drawn until the band's pack answers — a missing pack falls back
   // to the bundled Foundations stories inside PopContent.load()

@@ -2,7 +2,7 @@
 <html lang="en-AU">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Phonics Check · Pop Learning</title>
 <link rel="stylesheet" href="../shared/pop.css" />
 <style>
@@ -53,7 +53,7 @@
       </div>
     </div>
     <div class="controls">
-      <button class="ctrl" id="filterBtn" aria-label="Filter words">📚 All</button>
+      <button class="ctrl" id="filterBtn" aria-label="All, filter the words">📚 All</button>
       <button class="ctrl" id="soundBtn" aria-pressed="true" aria-label="Toggle sound">🔊 Sound</button>
     </div>
   </header>
@@ -72,7 +72,7 @@
 
     <div class="nav">
       <button class="arrow" id="prevBtn" aria-label="Previous word">←</button>
-      <button class="say" id="hearBtn" aria-label="Hear the word">🔊 Hear it</button>
+      <button class="say" id="hearBtn" aria-label="Hear it, the word">🔊 Hear it</button>
       <button class="arrow" id="nextBtn" aria-label="Next word">→</button>
     </div>
   </main>
@@ -123,6 +123,7 @@
     card.style.setProperty("--c", col[0]);
     card.style.setProperty("--c-dark", col[1]);
     bigword.textContent = w.word;
+    Pop.nameCard(card, "Press Enter to hear it.");
     tag.classList.remove("show");
     tag.textContent = "";
     counter.textContent = (pos+1) + " / " + pool.length;
@@ -142,9 +143,10 @@
     Pop.progress.record("phonics-check", w.word, readIt);
     reveal(w);
     if(readIt){
-      score++; scoreEl.textContent = "⭐ " + score;
+      score++; Pop.setScore(score);
       Pop.sparkle(card);
     }
+    Pop.feedback(readIt, w.word, score);
     setTimeout(function(){ go(1); }, 1100);
   }
 
@@ -160,6 +162,7 @@
   $("filterBtn").addEventListener("click", function(){
     filterIdx = (filterIdx + 1) % FILTERS.length;
     this.textContent = FILTERS[filterIdx].label;
+    this.setAttribute("aria-label", FILTERS[filterIdx].label + ", filter the words");
     applyFilter();
     render(true);
   });
@@ -173,8 +176,22 @@
     this.innerHTML = on ? "🔊 Sound" : "🔇 Sound";
   });
 
-  Pop.onArrows(function(){go(-1);}, function(){go(1);}, speakWord);
+  /* One key map: ← → move, Enter hears the word, 1 marks it read and 2 marks it
+     tricky (the same two buttons, reachable without a mouse), Escape leaves. */
+  Pop.keys({
+    prev: function(){ go(-1); },
+    next: function(){ go(1); },
+    confirm: speakWord,
+    pick: function(i){
+      var btn = i === 0 ? $("readBtn") : i === 1 ? $("trickyBtn") : null;
+      if(btn) btn.click();
+    },
+    back: Pop.exitToHub
+  });
   render(false);
+
+  // a card game navigates without moving focus: say each new card
+  Pop.followCard(card);
 })();
 </script>
 </body>

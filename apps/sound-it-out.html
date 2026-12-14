@@ -2,7 +2,7 @@
 <html lang="en-AU">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Sound It Out · Pop Learning</title>
 <link rel="stylesheet" href="../shared/pop.css" />
 <style>
@@ -64,7 +64,7 @@
 
     <div class="nav">
       <button class="arrow" id="prevBtn" aria-label="Previous word">←</button>
-      <button class="say" id="blendBtn" aria-label="Blend the sounds">🪄 Blend it</button>
+      <button class="say" id="blendBtn" aria-label="Blend it, the sounds">🪄 Blend it</button>
       <button class="arrow" id="nextBtn" aria-label="Next word">→</button>
     </div>
   </main>
@@ -72,7 +72,7 @@
   <footer class="bottom">
     <div class="counter" id="counter">1 / 18</div>
     <div class="progress"><i id="bar"></i></div>
-    <div class="rail" id="rail" aria-label="Jump to a word"></div>
+    <div class="rail" id="rail" aria-label="Jump to a word" role="group"></div>
   </footer>
 
 <script src="../shared/profile-core.js"></script>
@@ -127,13 +127,14 @@
 
     emoji.textContent = w[1];
     word.textContent = w[0];
+    Pop.nameCard(card, "Press Enter to blend it.");
     reveal.classList.remove("show");
     counter.textContent = (pos+1) + " / " + WORDS.length;
     bar.style.width = ((pos+1)/WORDS.length*100) + "%";
     railBtns.forEach(function(b,i){
       var on = (i === order[pos]);
       b.classList.toggle("active", on);
-      b.style.background = on ? col[0] : "#fff";
+      b.style.background = on ? Pop.shade(col[0], 0.46) : "#fff";
     });
     if(animate){ card.classList.remove("pop"); void card.offsetWidth; card.classList.add("pop"); }
   }
@@ -203,8 +204,16 @@
     this.innerHTML = on ? "🔊 Sound" : "🔇 Sound";
   });
 
-  Pop.onArrows(function(){go(-1);}, function(){go(1);}, blend);
+  Pop.keys({
+    prev: function(){ go(-1); },
+    next: function(){ go(1); },
+    confirm: blend,
+    back: Pop.exitToHub
+  });
   render(false);
+
+  // a card game navigates without moving focus: say each new card
+  Pop.followCard(card);
 })();
 </script>
 </body>
