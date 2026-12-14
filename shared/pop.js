@@ -137,7 +137,14 @@
   }
   /** @param {string} part */
   function dropPart(part) {
-    lsDel(ProfileCore.profileKey(currentProfile().id, part));
+    var id = currentProfile().id;
+    lsDel(ProfileCore.profileKey(id, part));
+    // The adopting profile would otherwise resurrect the pre-profile copy on the
+    // next read, so a deliberate reset/delete takes that copy with it.
+    if (ProfileCore.canReadLegacy(lsGet(ADOPTED_KEY), id)) {
+      var legacy = ProfileCore.legacyKey(part);
+      if (legacy) lsDel(legacy);
+    }
   }
 
   var profileApi = {
