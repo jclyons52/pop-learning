@@ -374,7 +374,8 @@
      Enter hears the sentence again, Escape closes the rule or leaves. */
   Pop.keys({
     prev: function(){ go(-1); },
-    next: function(){ go(1); },
+    // -> during the praise window must not skip the round the pending go(1) lands on
+    next: function(){ if(stage !== 3) go(1); },
     confirm: hearIt,
     pick: function(i){
       if(stage === 2 && mode === "type"){ typed.input.focus(); return; }

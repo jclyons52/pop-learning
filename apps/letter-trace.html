@@ -335,7 +335,8 @@
     },
     next: function(){
       if(keysMode) penMove(1, 0);
-      else go(1);
+      // -> during the praise window must not skip the letter the pending go(1) lands on
+      else if(!finishing) go(1);
     },
     up: function(){ penMove(0, -1); },
     down: function(){ penMove(0, 1); },

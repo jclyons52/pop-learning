@@ -315,7 +315,8 @@
        Escape         clear what is typed, or leave the game */
   Pop.keys({
     prev: function(){ go(-1); },
-    next: function(){ go(1); },
+    // -> during the praise window must not skip the round the pending go(1) lands on
+    next: function(){ if(!locked) go(1); },
     confirm: speakWord,
     pick: function(i){
       if(mode === "type"){ typed.input.focus(); return; }
