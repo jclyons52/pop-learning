@@ -204,7 +204,9 @@
        right   move on to the next round (there is no previous round to return to)
        Escape  back to the hub */
   Pop.keys({
-    next: next,
+    // -> during the praise window must not skip a round: the pending
+    // setTimeout(next, ...) still fires, so advance once, from the timer
+    next: function(){ if(!locked) next(); },
     confirm: speakPrompt,
     pick: function(i){
       var btn = choicesEl.children[i];

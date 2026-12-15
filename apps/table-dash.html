@@ -321,7 +321,9 @@
        Enter   hear the question again
        Escape  back to the hub */
   Pop.keys({
-    next: newQuestion,
+    // -> during the praise window must not skip a round: the pending
+    // setTimeout(newQuestion, ...) still fires, so advance once, from the timer
+    next: function(){ if(!locked) newQuestion(); },
     confirm: function(){ if(q && !finished) Pop.speak(sayText(q.prompt)); },
     pick: function(i){
       var btn = optionsEl.children[i];

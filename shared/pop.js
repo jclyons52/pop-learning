@@ -857,6 +857,10 @@
   function dispatchKey(e) {
     if (!keyMaps.length) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
+    // An open dialog owns the keyboard: Escape must close the voice picker,
+    // not run map.back() and throw the child out of the round, and arrows /
+    // Enter must not reach the card behind the backdrop.
+    if (document.querySelector(".pop-modal-backdrop")) return;
     var map = keyMaps[keyMaps.length - 1];
     var typing = typingTarget(e.target);
     var key = e.key;
@@ -1019,6 +1023,22 @@
       }
     }).observe(cardEl, { attributes: true, attributeFilter: ["aria-label"] });
   }
+  /** Is this text node decoration? An ancestor inside the card marked
+      aria-hidden (a count of emoji) or the in-card "say it again" chip is not
+      part of what the card MEANS, so it must not reach the label.
+      @param {Node} node @param {Element} stop @returns {boolean} */
+  function decorativeText(node, stop) {
+    var p = node.parentNode;
+    while (p && p !== stop) {
+      if (p.nodeType === 1) {
+        var e = /** @type {Element} */ (p);
+        if (e.getAttribute("aria-hidden") === "true") return true;
+        if (e.classList && e.classList.contains("prompt-say")) return true;
+      }
+      p = p.parentNode;
+    }
+    return false;
+  }
   /** Name a card from its own visible words plus an action hint, so the
       accessible name contains what is on screen (WCAG 2.5.3): a voice-control
       user saying "apple" hits the button that shows "apple". Setting a
@@ -1029,13 +1049,16 @@
     if (!cardEl) return;
     setTimeout(function () {
       // every text node, in the order it is drawn, joined the way it reads:
-      // the raw textContent would glue "2", "4?" and "8" into "24?8"
+      // the raw textContent would glue "2", "4?" and "8" into "24?8".
+      // Decoration is skipped (twenty apples are not the card's name).
       var parts = [];
       var walker = document.createTreeWalker(cardEl, NodeFilter.SHOW_TEXT, null);
       var n = walker.nextNode();
       while (n) {
-        var t = (n.nodeValue || "").replace(/\s+/g, " ").trim();
-        if (t) parts.push(t);
+        if (!decorativeText(n, cardEl)) {
+          var t = (n.nodeValue || "").replace(/\s+/g, " ").trim();
+          if (t) parts.push(t);
+        }
         n = walker.nextNode();
       }
       var text = parts.join(" ");
@@ -1231,7 +1254,7 @@
   wirePWA();
 
   /* ---------- voice picker UI (shared across every app) ---------- */
-  var voiceListEl = null, modalEl = null;
+  var voiceListEl = null, modalEl = null, modalEsc = null;
 
   function renderVoiceList() {
     if (!voiceListEl) return;
@@ -1258,6 +1281,10 @@
 
   function closeVoiceModal() {
     cancel();
+    if (modalEsc) {
+      document.removeEventListener("keydown", modalEsc);
+      modalEsc = null;
+    }
     if (modalEl) {
       modalEl.remove();
       modalEl = null;
@@ -1297,12 +1324,13 @@
     modalEl.addEventListener("click", function (e) {
       if (e.target === modalEl) closeVoiceModal();
     });
-    document.addEventListener("keydown", function esc(e) {
+    modalEsc = function (e) {
       if (e.key === "Escape") {
+        e.preventDefault();
         closeVoiceModal();
-        document.removeEventListener("keydown", esc);
       }
-    });
+    };
+    document.addEventListener("keydown", modalEsc);
     document.body.appendChild(modalEl);
     renderVoiceList();
   }
