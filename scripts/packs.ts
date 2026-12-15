@@ -297,8 +297,9 @@ function textOf(key: string, data: any): string[] {
 /* ---------------- duplicate-id check ---------------- */
 
 /** A stable identity for every row, so a pack can't ship the same item twice.
-    Returns [] for keys whose rows have no natural id (they get none). */
-function idsOf(key: string, data: any): string[] {
+    Returns [] for keys whose rows have no natural id (they get none). The
+    scaffolder uses the same function to pre-check a new item's id. */
+export function idsOf(key: string, data: any): string[] {
   const rows = data[key];
   if (!Array.isArray(rows)) return [];
   switch (key) {

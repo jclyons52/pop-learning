@@ -25,6 +25,7 @@ import {
   BAND_KEYS,
   checkPacks,
   diskPackFiles,
+  idsOf,
   loadPack,
   type Manifest,
   readManifest,
@@ -80,24 +81,37 @@ are edited by hand in content/<band>/<area>.js, then checked with deno task vali
 
 type Args = Record<string, string>;
 
-function parseArgs(argv: string[]): Args {
-  const out: Args = {};
+/** The only flags that take no value; every other flag needs one. */
+const BOOLEAN_FLAGS = new Set(["help", "h"]);
+
+/** `missing` names the flags that were given no value (a flag followed by
+    another --flag, or by nothing) — the caller fails with usage rather than
+    letting the literal "true" through as a slug. */
+export function parseArgs(argv: string[]): { args: Args; missing: string[] } {
+  const args: Args = {};
+  const missing: string[] = [];
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (!a.startsWith("--")) continue;
     const eq = a.indexOf("=");
     if (eq > 0) {
-      out[a.slice(2, eq)] = a.slice(eq + 1);
+      const name = a.slice(2, eq);
+      const value = a.slice(eq + 1);
+      if (value === "") missing.push(name);
+      else args[name] = value;
+      continue;
+    }
+    const name = a.slice(2);
+    const next = argv[i + 1];
+    if (next === undefined || next.startsWith("--")) {
+      if (BOOLEAN_FLAGS.has(name)) args[name] = "true";
+      else missing.push(name);
     } else {
-      const next = argv[i + 1];
-      if (next === undefined || next.startsWith("--")) out[a.slice(2)] = "true";
-      else {
-        out[a.slice(2)] = next;
-        i++;
-      }
+      args[name] = next;
+      i++;
     }
   }
-  return out;
+  return { args, missing };
 }
 
 function fail(msg: string): never {
@@ -211,6 +225,10 @@ export function scaffoldItem(
   }
 }
 
+/** Kinds whose placeholder identity comes from `--word`, so a clash has an
+    easy fix (pick another word) instead of "the scaffold text is fixed". */
+const WORD_KINDS = new Set(["sightSets", "animals", "colors", "firstWords"]);
+
 /** A pack file that does not exist yet: same shape as a hand-written one. */
 function packSkeleton(band: string, area: string, key: string, item: unknown): string {
   return `/* Pop Learning content pack — ${band} / ${area}.
@@ -303,6 +321,23 @@ function loadShim(): Record<string, unknown> | null {
   return (win.Pop && win.Pop.data) || null;
 }
 
+/** Undo a run: write back every file that existed before it, and delete the
+    files it created. A snapshot of null means the path did not exist — writing
+    "" over it would leave a 0-byte pack file behind. */
+export function rollback(before: Map<string, string | null>): void {
+  before.forEach((text, p) => {
+    if (text === null) {
+      try {
+        fs.unlinkSync(p);
+      } catch (_e) {
+        // already gone — nothing to undo
+      }
+    } else {
+      fs.writeFileSync(p, text);
+    }
+  });
+}
+
 /** Format the files this run touched. Formatting is a repo rule (deno task
     fmt:check), so a scaffold that isn't formatted is not finished. */
 async function fmt(files: string[]) {
@@ -317,7 +352,15 @@ async function fmt(files: string[]) {
 }
 
 async function main() {
-  const args = parseArgs(Deno.args);
+  const { args, missing } = parseArgs(Deno.args);
+  if (missing.length) {
+    const flags = missing.map((f) => "--" + f);
+    fail(
+      `${flags.join(", ")} ${
+        flags.length === 1 ? "needs" : "need"
+      } a value — a flag followed by another --flag (or by nothing) has no value\n\n` + USAGE,
+    );
+  }
   if (args.help || args.h) {
     console.log(USAGE);
     return;
@@ -378,11 +421,12 @@ async function main() {
   /** how many rows the item's key must hold after the write (a guard against
       inserting into a pack whose layout the CLI did not understand) */
   let expectRows = -1;
-  const before = new Map<string, string>();
+  const before = new Map<string, string | null>();
 
   const read = (p: string) => fs.existsSync(p) ? fs.readFileSync(p, "utf8") : "";
+  /** Snapshot a path before its first write: null means it did not exist. */
   const keep = (p: string) => {
-    if (!before.has(p)) before.set(p, read(p));
+    if (!before.has(p)) before.set(p, fs.existsSync(p) ? fs.readFileSync(p, "utf8") : null);
   };
   const touched: string[] = [];
   const write = (p: string, text: string) => {
@@ -405,8 +449,22 @@ async function main() {
       if (pack.error) throw new Error(`${rel} ${pack.error}`);
       const data = (pack.data || {}) as Record<string, unknown>;
       const rows = Array.isArray(data[resolved]) ? (data[resolved] as unknown[]) : [];
-      if (resolved === "passages" && rows.some((p: any) => String(p?.slug || "") === slug)) {
-        throw new Error(`${rel} already has a passage with the slug "${slug}"`);
+      // the placeholder's identity is derived from its content (the story's
+      // first line, the sentence, the word), so a second scaffold in one pack
+      // would be a duplicate id — say so before writing rather than failing
+      // validation after the fact
+      const taken = new Set(idsOf(resolved, data));
+      const clash = idsOf(resolved, { [resolved]: [item] }).find((id) => id && taken.has(id));
+      if (clash) {
+        throw new Error(
+          resolved === "passages"
+            ? `${rel} already has a passage with the slug "${clash}"`
+            : WORD_KINDS.has(resolved)
+            ? `${rel} already has a ${resolved} item whose id is "${clash}" — pick a different --word`
+            : `${rel} already has a ${resolved} item whose id is "${clash}" — the placeholder text is ` +
+              `fixed, so a pack holds one unwritten ${resolved} placeholder at a time. Finish that ` +
+              `item first, or add the next one by hand.`,
+        );
       }
       write(packPath, insertItem(read(packPath), resolved, item));
       expectRows = rows.length + 1;
@@ -451,7 +509,7 @@ async function main() {
     }
   } catch (e) {
     // leave the repo exactly as it was found
-    before.forEach((text, p) => fs.writeFileSync(p, text));
+    rollback(before);
     fail((e as Error).message + "\n\n(every file was restored — nothing was changed)");
   }
 
