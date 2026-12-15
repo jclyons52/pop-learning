@@ -111,6 +111,7 @@
   var keysMode = false;
   var penX = -1, penY = -1;    // pen position in CSS pixels
   var penSteps = 0;            // strokes drawn with the keyboard this letter
+  var finishing = false;       // this letter is already accepted, awaiting the next
   try { keysMode = localStorage.getItem(KEY_SETTING) === "on"; } catch(e){}
 
   function current(){ return LETTERS[pos]; }
@@ -275,6 +276,7 @@
     bar.style.width = ((pos+1)/LETTERS.length*100) + "%";
     penSteps = 0;
     penX = -1; penY = -1;
+    finishing = false;
     sizeCanvas();
     if(animate){ card.classList.remove("pop"); void card.offsetWidth; card.classList.add("pop"); }
   }
@@ -286,6 +288,10 @@
   }
 
   function done(){
+    // one completion per letter: a held Space repeats keydown, and each repeat
+    // would record the letter again and queue another advance
+    if(finishing) return;
+    finishing = true;
     Pop.sparkle(card);
     Pop.progress.record("trace", current()[0], true);
     Pop.feedback(true, "Letter " + current()[0] + " traced");
