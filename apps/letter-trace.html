@@ -19,6 +19,15 @@
     touch-action:none;
   }
   .label .word{ text-transform:lowercase; }
+  /* the keyboard pen: a ring above the canvas so it never marks the drawing */
+  .pen{
+    position:absolute; width:28px; height:28px; margin:-14px 0 0 -14px;
+    border-radius:50%; background:#fff; border:3px solid #16121f;
+    pointer-events:none;
+  }
+  .penwrap{ display:flex; flex-direction:column; align-items:center; gap:10px; }
+  .penpad{ display:grid; grid-template-columns:repeat(3, minmax(64px, 78px)); gap:8px; }
+  .penbtn{ justify-content:center; min-height:48px; font-size:clamp(0.9rem, 3.5vw, 1.05rem); padding:10px 8px; }
 </style>
 </head>
 <body>
@@ -31,19 +40,33 @@
       </div>
     </div>
     <div class="controls">
+      <button class="ctrl" id="keysBtn" type="button" aria-pressed="false">⌨️ Keys</button>
       <button class="ctrl" id="caseBtn" aria-label="Change letter case">a</button>
       <button class="ctrl" id="soundBtn" aria-pressed="true" aria-label="Toggle sound">🔊 Sound</button>
     </div>
   </header>
 
   <main class="stage">
-    <div class="card" id="card" aria-label="Tracing area" role="group">
+    <div class="card" id="card" aria-label="Tracing area" role="group" tabindex="-1">
       <canvas id="pad"></canvas>
+      <div class="pen" id="penMark" aria-hidden="true" hidden></div>
     </div>
 
     <div class="label">
       <span class="emoji" id="emoji">🍎</span>
       <span class="word" id="word">apple</span>
+    </div>
+
+    <div class="penwrap" id="penWrap" hidden>
+      <p class="tap-hint" id="penHint">Arrow keys move the pen and draw the letter. Press Space to finish.</p>
+      <div class="penpad" id="penPad" role="group" aria-label="Move the pen">
+        <span aria-hidden="true"></span>
+        <button class="ctrl penbtn" id="penUp" type="button"><span aria-hidden="true">↑</span> Up</button>
+        <span aria-hidden="true"></span>
+        <button class="ctrl penbtn" id="penLeft" type="button"><span aria-hidden="true">←</span> Left</button>
+        <button class="ctrl penbtn" id="penDown" type="button"><span aria-hidden="true">↓</span> Down</button>
+        <button class="ctrl penbtn" id="penRight" type="button"><span aria-hidden="true">→</span> Right</button>
+      </div>
     </div>
 
     <div class="nav">
@@ -74,10 +97,21 @@
 
   var card=$("card"), pad=$("pad"), emoji=$("emoji"), word=$("word"),
       counter=$("counter"), bar=$("bar");
+  var penMark=$("penMark"), penWrap=$("penWrap"), keysBtn=$("keysBtn");
   var ctx = pad.getContext("2d");
   var dpr = Math.max(1, window.devicePixelRatio || 1);
   var W = 0, H = 0;            // CSS pixel size of the canvas
   var drawing = false, lastX = 0, lastY = 0;
+
+  /* keyboard / switch tracing: a pen the arrow keys steer, laying ink the same
+     way a finger does. The pointer path below is untouched — a switch user can
+     also press the on-screen arrow buttons, which call the same penMove. */
+  var KEY_SETTING = "pop-trace-keys";
+  var MIN_STROKES = 4;         // a letter needs a drawing, not a Space bar
+  var keysMode = false;
+  var penX = -1, penY = -1;    // pen position in CSS pixels
+  var penSteps = 0;            // strokes drawn with the keyboard this letter
+  try { keysMode = localStorage.getItem(KEY_SETTING) === "on"; } catch(e){}
 
   function current(){ return LETTERS[pos]; }
   function guideChar(){ var c = current()[0]; return lower ? c.toLowerCase() : c; }
@@ -92,6 +126,10 @@
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
     drawGuide();
+    // a resize clears the canvas: keep the pen inside the new bounds
+    if(penX < 0 || penX > W) penX = W / 2;
+    if(penY < 0 || penY > H) penY = H / 2;
+    placePen();
   }
 
   function drawGuide(){
@@ -107,7 +145,7 @@
     ctx.restore();
   }
 
-  function clearPad(){ drawGuide(); }
+  function clearPad(){ penSteps = 0; drawGuide(); }
 
   function pointFrom(e){
     var r = pad.getBoundingClientRect();
@@ -156,6 +194,69 @@
   pad.addEventListener("pointercancel", end);
   pad.addEventListener("pointerleave", end);
 
+  /* ---------- the keyboard pen ---------- */
+  function placePen(){
+    if(!keysMode || !W || !H) return;
+    penMark.style.left = (penX / W * 100) + "%";
+    penMark.style.top = (penY / H * 100) + "%";
+  }
+
+  function penMove(dx, dy){
+    if(!keysMode || !W || !H) return;
+    var step = Math.max(16, Math.round(Math.min(W, H) * 0.07));
+    var nx = Math.max(0, Math.min(W, penX + dx * step));
+    var ny = Math.max(0, Math.min(H, penY + dy * step));
+    if(nx === penX && ny === penY) return;   // already against that edge
+    ctx.strokeStyle = inkColour();
+    ctx.lineWidth = 14;
+    ctx.beginPath();
+    ctx.moveTo(penX, penY);
+    ctx.lineTo(nx, ny);
+    ctx.stroke();
+    penX = nx; penY = ny;
+    penSteps++;
+    placePen();
+    Pop.announce("Stroke " + penSteps + " drawn.");
+  }
+
+  function paintKeysBtn(){
+    keysBtn.setAttribute("aria-pressed", String(keysMode));
+    // repeats the visible word, then says what pressing it switches to
+    keysBtn.setAttribute("aria-label", keysMode
+      ? "Keys, switch back to tracing with a finger"
+      : "Keys, switch to tracing with the arrow keys");
+  }
+
+  function applyKeysMode(){
+    penWrap.hidden = !keysMode;
+    penMark.hidden = !keysMode;
+    paintKeysBtn();
+    if(keysMode){ penX = W / 2; penY = H / 2; }
+    placePen();
+  }
+
+  function setKeysMode(on){
+    keysMode = !!on;
+    try { localStorage.setItem(KEY_SETTING, keysMode ? "on" : "off"); } catch(e){}
+    applyKeysMode();
+    Pop.announce(keysMode
+      ? "Keyboard tracing on. Arrow keys move the pen and draw. Press Space to finish the letter."
+      : "Keyboard tracing off. Trace with a finger or a mouse.");
+    // focus the tracing area so Space finishes the letter instead of toggling
+    // this button back off (Enter/Space on a focused button is its own click)
+    if(keysMode){ try { card.focus(); } catch(e){} }
+  }
+
+  /** Finish the letter from the keyboard path. A child who has not drawn is
+      asked to draw first, so Space cannot skip every letter without tracing. */
+  function acceptLetter(){
+    if(penSteps < MIN_STROKES){
+      Pop.announce("Move the pen with the arrow keys to trace the letter, then press Space to finish.");
+      return;
+    }
+    done();
+  }
+
   function sayLetter(){
     var L = current();
     var snd = SOUNDS[L[0].toLowerCase()];
@@ -172,6 +273,8 @@
     Pop.nameCard(card, "Draw the letter here.");
     counter.textContent = (pos+1) + " / " + LETTERS.length;
     bar.style.width = ((pos+1)/LETTERS.length*100) + "%";
+    penSteps = 0;
+    penX = -1; penY = -1;
     sizeCanvas();
     if(animate){ card.classList.remove("pop"); void card.offsetWidth; card.classList.add("pop"); }
   }
@@ -196,6 +299,11 @@
   $("clearBtn").addEventListener("click", clearPad);
   $("soundLetterBtn").addEventListener("click", sayLetter);
   $("doneBtn").addEventListener("click", done);
+  keysBtn.addEventListener("click", function(){ setKeysMode(!keysMode); });
+  $("penUp").addEventListener("click", function(){ penMove(0, -1); });
+  $("penDown").addEventListener("click", function(){ penMove(0, 1); });
+  $("penLeft").addEventListener("click", function(){ penMove(-1, 0); });
+  $("penRight").addEventListener("click", function(){ penMove(1, 0); });
 
   $("caseBtn").addEventListener("click", function(){
     lower = !lower;
@@ -214,13 +322,26 @@
 
   window.addEventListener("resize", function(){ sizeCanvas(); });
   Pop.keys({
-    prev: function(){ go(-1); },
-    next: function(){ go(1); },
-    confirm: sayLetter,
+    // in keyboard mode the arrows belong to the pen; the ← → buttons change letter
+    prev: function(){
+      if(keysMode) penMove(-1, 0);
+      else go(-1);
+    },
+    next: function(){
+      if(keysMode) penMove(1, 0);
+      else go(1);
+    },
+    up: function(){ penMove(0, -1); },
+    down: function(){ penMove(0, 1); },
+    confirm: function(){
+      if(keysMode) acceptLetter();
+      else sayLetter();
+    },
     back: Pop.exitToHub
   });
 
   render(false);
+  applyKeysMode();
   sayLetter();
 
   // a card game navigates without moving focus: say each new card
